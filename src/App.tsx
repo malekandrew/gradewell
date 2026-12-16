@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { appInfo, runSetupCheck, type SetupReport } from "./lib/api";
+import { useUpdater } from "./lib/updater";
 import { SetupCheck } from "./screens/SetupCheck";
 import { Library } from "./screens/Library";
 
@@ -11,6 +12,7 @@ export function App() {
   );
   const [report, setReport] = useState<SetupReport | null>(null);
   const [version, setVersion] = useState("");
+  const updater = useUpdater();
 
   useEffect(() => {
     void appInfo().then((i) => setVersion(i.version));
@@ -34,6 +36,8 @@ export function App() {
   return (
     <Library
       report={report}
+      update={updater.state}
+      onInstallUpdate={updater.install}
       onOpenSetup={() => setScreen("setup")}
       version={version}
     />

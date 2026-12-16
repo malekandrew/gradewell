@@ -1,15 +1,19 @@
 import type { SetupReport } from "../lib/api";
+import type { UpdateState } from "../lib/updater";
 import { Logo } from "../components/Logo";
+import { UpdateBanner } from "../components/UpdateBanner";
 import styles from "./Library.module.css";
 
 interface Props {
   report: SetupReport | null;
+  update: UpdateState;
+  onInstallUpdate: () => void;
   onOpenSetup: () => void;
   version: string;
 }
 
 /** The main window: albums in the sidebar, the selected album's photos on the right. */
-export function Library({ report, onOpenSetup, version }: Props) {
+export function Library({ report, update, onInstallUpdate, onOpenSetup, version }: Props) {
   const claude = report?.checks.find((c) => c.id === "claude");
   const mcp = report?.checks.find((c) => c.id === "mcp");
 
@@ -31,6 +35,7 @@ export function Library({ report, onOpenSetup, version }: Props) {
         </div>
 
         <div className={styles.footer}>
+          <UpdateBanner state={update} onInstall={onInstallUpdate} />
           <button type="button" className={styles.status} onClick={onOpenSetup} aria-label="Open setup check">
             <span className={styles.statusRow}>
               <span className={`dot dot-${claude?.status ?? "checking"}`} aria-hidden="true" />
