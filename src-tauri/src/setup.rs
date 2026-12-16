@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::{json, Value};
+use tauri::Manager;
 
 use crate::tools;
 
@@ -338,6 +339,17 @@ fn check_sam() -> Check {
         fix: None,
         required: false,
     }
+}
+
+/// The version of the grading skills bundled with this build.
+pub fn bundled_skills_version(app: &tauri::AppHandle) -> Option<String> {
+    let dir = app
+        .path()
+        .resolve("skills", tauri::path::BaseDirectory::Resource)
+        .ok()?;
+    let manifest = std::fs::read_to_string(dir.join("manifest.json")).ok()?;
+    let v: Value = serde_json::from_str(&manifest).ok()?;
+    v.get("version").and_then(Value::as_str).map(str::to_string)
 }
 
 #[cfg(test)]

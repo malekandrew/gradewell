@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "skills": [
+    {
+      "id": "photo-color-grading",
+      "path": "photo-color-grading/SKILL.md",
+      "description": "Reads a photo, routes it by type, balances it, then builds the requested versions in LightCraft."
+    }
+  ]
+}

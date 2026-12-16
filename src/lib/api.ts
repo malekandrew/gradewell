@@ -18,6 +18,7 @@ export interface SetupReport {
 
 export interface AppInfo {
   version: string;
+  skillsVersion: string | null;
 }
 
 /** True when running inside the Tauri shell, false in a plain browser (vite dev/preview). */
@@ -29,7 +30,7 @@ export async function runSetupCheck(): Promise<SetupReport> {
 }
 
 export async function appInfo(): Promise<AppInfo> {
-  if (!inApp) return { version: "0.0.0-preview" };
+  if (!inApp) return { version: "0.0.0-preview", skillsVersion: "1.0.0" };
   return invoke<AppInfo>("app_info");
 }
 

@@ -11,6 +11,7 @@ use serde::Serialize;
 #[serde(rename_all = "camelCase")]
 struct AppInfo {
     version: String,
+    skills_version: Option<String>,
 }
 
 /// Basic facts the UI shows in its footer and About box.
@@ -18,6 +19,7 @@ struct AppInfo {
 fn app_info(app: tauri::AppHandle) -> AppInfo {
     AppInfo {
         version: app.package_info().version.to_string(),
+        skills_version: setup::bundled_skills_version(&app),
     }
 }
 
