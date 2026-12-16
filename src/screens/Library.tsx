@@ -1,12 +1,18 @@
+import type { SetupReport } from "../lib/api";
 import { Logo } from "../components/Logo";
 import styles from "./Library.module.css";
 
 interface Props {
+  report: SetupReport | null;
+  onOpenSetup: () => void;
   version: string;
 }
 
 /** The main window: albums in the sidebar, the selected album's photos on the right. */
-export function Library({ version }: Props) {
+export function Library({ report, onOpenSetup, version }: Props) {
+  const claude = report?.checks.find((c) => c.id === "claude");
+  const mcp = report?.checks.find((c) => c.id === "mcp");
+
   return (
     <div className={styles.window}>
       <nav aria-label="Library" className={styles.sidebar}>
@@ -25,6 +31,16 @@ export function Library({ version }: Props) {
         </div>
 
         <div className={styles.footer}>
+          <button type="button" className={styles.status} onClick={onOpenSetup} aria-label="Open setup check">
+            <span className={styles.statusRow}>
+              <span className={`dot dot-${claude?.status ?? "checking"}`} aria-hidden="true" />
+              {claude?.status === "ready" ? "Claude CLI signed in" : "Claude CLI needs attention"}
+            </span>
+            <span className={styles.statusRow}>
+              <span className={`dot dot-${mcp?.status ?? "checking"}`} aria-hidden="true" />
+              {mcp?.status === "ready" ? "LightCraft MCP connected" : "LightCraft MCP not connected"}
+            </span>
+          </button>
           <span className={styles.version}>Version {version}</span>
         </div>
       </nav>

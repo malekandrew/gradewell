@@ -1,0 +1,379 @@
+//! The setup pre-check shown on first launch: is the Claude CLI installed
+//! and signed in with a subscription, is LightCraft installed, does its MCP
+//! server answer, and is the optional SAM 3 masking model present.
+
+use std::io::{BufRead, BufReader, Write};
+use std::path::Path;
+use std::process::Stdio;
+use std::sync::mpsc;
+use std::time::Duration;
+
+use serde::Serialize;
+use serde_json::{json, Value};
+
+use crate::tools;
+
+#[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "camelCase")]
+pub enum Status {
+    Ready,
+    Warning,
+    Missing,
+    /// Not required; the app works without it.
+    Optional,
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Check {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub status: Status,
+    pub detail: String,
+    /// A short hint on how to fix it, shown when the check is not ready.
+    pub fix: Option<String>,
+    pub required: bool,
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SetupReport {
+    pub checks: Vec<Check>,
+    /// True when every required check is ready.
+    pub ready: bool,
+}
+
+pub fn run(_app: &tauri::AppHandle) -> SetupReport {
+    let claude = check_claude();
+    let (lightcraft, cli) = check_lightcraft();
+    let mcp = match &cli {
+        Some(cli) => check_mcp(cli),
+        None => Check {
+            id: "mcp",
+            title: "LightCraft MCP server",
+            status: Status::Missing,
+            detail: "Needs LightCraft first.".into(),
+            fix: None,
+            required: true,
+        },
+    };
+    let sam = check_sam();
+    let checks = vec![claude, lightcraft, mcp, sam];
+    let ready = checks
+        .iter()
+        .filter(|c| c.required)
+        .all(|c| c.status == Status::Ready || c.status == Status::Warning);
+    SetupReport { checks, ready }
+}
+
+fn check_claude() -> Check {
+    let base = |status, detail: String, fix: Option<&str>| Check {
+        id: "claude",
+        title: "Claude CLI",
+        status,
+        detail,
+        fix: fix.map(str::to_string),
+        required: true,
+    };
+    let Some(bin) = tools::find_claude() else {
+        return base(
+            Status::Missing,
+            "Not found on this Mac.".into(),
+            Some("Install Claude Code from claude.com/claude-code, then run the check again."),
+        );
+    };
+    let version = tools::run_with_timeout(
+        tools::command(&bin).arg("--version"),
+        Duration::from_secs(15),
+    )
+    .ok()
+    .filter(|o| o.success)
+    .map(|o| o.stdout.trim().to_string())
+    .unwrap_or_else(|| "unknown version".into());
+
+    let status = tools::run_with_timeout(
+        tools::command(&bin).args(["auth", "status"]),
+        Duration::from_secs(15),
+    );
+    match status {
+        Ok(out) => {
+            let auth = parse_auth_status(&out.stdout, out.success);
+            match auth {
+                Auth::Subscription => base(
+                    Status::Ready,
+                    format!("Signed in with your Claude subscription · {version}"),
+                    None,
+                ),
+                Auth::ApiKey => base(
+                    Status::Warning,
+                    format!(
+                        "Signed in with an API key, so grading is billed to the API · {version}"
+                    ),
+                    Some("To use your subscription instead, run `claude auth login` in Terminal."),
+                ),
+                Auth::Other(method) => base(
+                    Status::Ready,
+                    format!("Signed in ({method}) · {version}"),
+                    None,
+                ),
+                Auth::SignedOut => base(
+                    Status::Missing,
+                    format!("Installed but not signed in · {version}"),
+                    Some(
+                        "Run `claude auth login` in Terminal and sign in with your Claude account.",
+                    ),
+                ),
+            }
+        }
+        Err(e) => base(
+            Status::Warning,
+            format!("Installed ({version}), but the sign-in check failed: {e}"),
+            Some("Run `claude auth status` in Terminal to see what is wrong."),
+        ),
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Auth {
+    Subscription,
+    ApiKey,
+    Other(String),
+    SignedOut,
+}
+
+/// Reads the JSON that `claude auth status` prints. Exit code 0 means
+/// signed in; `authMethod` says how.
+fn parse_auth_status(stdout: &str, exit_ok: bool) -> Auth {
+    let method = serde_json::from_str::<Value>(stdout.trim())
+        .ok()
+        .and_then(|v| {
+            v.get("authMethod")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        });
+    match (exit_ok, method.as_deref()) {
+        (false, _) | (_, Some("none")) => Auth::SignedOut,
+        (true, Some("claude.ai")) | (true, Some("oauth_token")) => Auth::Subscription,
+        (true, Some("api_key")) | (true, Some("api_key_helper")) => Auth::ApiKey,
+        (true, Some(other)) => Auth::Other(other.to_string()),
+        (true, None) => Auth::Other("unknown method".into()),
+    }
+}
+
+fn check_lightcraft() -> (Check, Option<std::path::PathBuf>) {
+    let Some(app) = tools::find_lightcraft_app() else {
+        return (
+            Check {
+                id: "lightcraft",
+                title: "LightCraft",
+                status: Status::Missing,
+                detail: "LightCraft.app was not found in Applications.".into(),
+                fix: Some("Install LightCraft and move it to the Applications folder.".into()),
+                required: true,
+            },
+            None,
+        );
+    };
+    let cli = tools::lightcraft_cli(&app);
+    let version = app_version(&app);
+    let where_ = app
+        .parent()
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
+    if !cli.exists() {
+        return (
+            Check {
+                id: "lightcraft",
+                title: "LightCraft",
+                status: Status::Warning,
+                detail: format!("Installed in {where_}, but its command-line tool is missing."),
+                fix: Some("Update LightCraft to a version that ships lightcraft-cli.".into()),
+                required: true,
+            },
+            None,
+        );
+    }
+    let detail = match version {
+        Some(v) => format!("Installed in {where_} · version {v}"),
+        None => format!("Installed in {where_}"),
+    };
+    (
+        Check {
+            id: "lightcraft",
+            title: "LightCraft",
+            status: Status::Ready,
+            detail,
+            fix: None,
+            required: true,
+        },
+        Some(cli),
+    )
+}
+
+fn app_version(app: &Path) -> Option<String> {
+    let plist = app.join("Contents/Info.plist");
+    let out = tools::run_with_timeout(
+        std::process::Command::new("/usr/bin/plutil").args([
+            "-extract",
+            "CFBundleShortVersionString",
+            "raw",
+            &plist.to_string_lossy(),
+        ]),
+        Duration::from_secs(5),
+    )
+    .ok()?;
+    out.success.then(|| out.stdout.trim().to_string())
+}
+
+fn check_mcp(cli: &Path) -> Check {
+    let base = |status, detail: String, fix: Option<&str>| Check {
+        id: "mcp",
+        title: "LightCraft MCP server",
+        status,
+        detail,
+        fix: fix.map(str::to_string),
+        required: true,
+    };
+    let scratch = std::env::temp_dir().join("gradewell-mcp-check");
+    let _ = std::fs::create_dir_all(&scratch);
+    match probe_mcp(cli, &scratch, Duration::from_secs(20)) {
+        Ok(n) => base(
+            Status::Ready,
+            format!("Connected, {n} tools available"),
+            None,
+        ),
+        Err(e) => base(
+            Status::Missing,
+            format!("LightCraft's MCP server did not answer: {e}"),
+            Some("Open LightCraft once, then run the check again."),
+        ),
+    }
+}
+
+/// Starts `lightcraft-cli mcp <folder>`, performs the MCP handshake over
+/// stdio and returns how many tools the server offers.
+pub fn probe_mcp(cli: &Path, folder: &Path, limit: Duration) -> Result<usize, String> {
+    let mut child = tools::command(cli)
+        .arg("mcp")
+        .arg(folder)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("could not start it ({e})"))?;
+
+    let mut stdin = child.stdin.take().ok_or("no stdin")?;
+    let stdout = child.stdout.take().ok_or("no stdout")?;
+    let (tx, rx) = mpsc::channel::<Value>();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if let Ok(v) = serde_json::from_str::<Value>(&line) {
+                if tx.send(v).is_err() {
+                    break;
+                }
+            }
+        }
+    });
+
+    let send = |stdin: &mut std::process::ChildStdin, v: Value| -> Result<(), String> {
+        writeln!(stdin, "{v}").map_err(|e| e.to_string())?;
+        stdin.flush().map_err(|e| e.to_string())
+    };
+    let wait_for = |id: i64| -> Result<Value, String> {
+        let deadline = std::time::Instant::now() + limit;
+        loop {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            let msg = rx
+                .recv_timeout(left)
+                .map_err(|_| "no answer in time".to_string())?;
+            if msg.get("id").and_then(Value::as_i64) == Some(id) {
+                if let Some(err) = msg.get("error") {
+                    return Err(err.to_string());
+                }
+                return Ok(msg.get("result").cloned().unwrap_or(Value::Null));
+            }
+        }
+    };
+
+    let result = (|| {
+        send(
+            &mut stdin,
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+                "protocolVersion":"2025-06-18",
+                "capabilities":{},
+                "clientInfo":{"name":"gradewell-setup-check","version":env!("CARGO_PKG_VERSION")}
+            }}),
+        )?;
+        wait_for(1)?;
+        send(
+            &mut stdin,
+            json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+        )?;
+        send(
+            &mut stdin,
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}),
+        )?;
+        let tools = wait_for(2)?;
+        Ok(tools
+            .get("tools")
+            .and_then(Value::as_array)
+            .map(Vec::len)
+            .unwrap_or(0))
+    })();
+
+    let _ = child.kill();
+    let _ = child.wait();
+    result
+}
+
+fn check_sam() -> Check {
+    // LightCraft does not yet expose whether its SAM 3 model is installed,
+    // so this check is informational until it does.
+    Check {
+        id: "sam3",
+        title: "AI masking model (SAM 3)",
+        status: Status::Optional,
+        detail: "Optional. Without it, sky and subject masks use LightCraft's built-in masks."
+            .into(),
+        fix: None,
+        required: false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn subscription_login_is_ready() {
+        let out = r#"{"loggedIn":true,"authMethod":"claude.ai"}"#;
+        assert_eq!(parse_auth_status(out, true), Auth::Subscription);
+    }
+
+    #[test]
+    fn api_key_is_flagged() {
+        let out = r#"{"loggedIn":true,"authMethod":"api_key"}"#;
+        assert_eq!(parse_auth_status(out, true), Auth::ApiKey);
+    }
+
+    #[test]
+    fn non_zero_exit_means_signed_out() {
+        assert_eq!(parse_auth_status("{}", false), Auth::SignedOut);
+        assert_eq!(
+            parse_auth_status(r#"{"authMethod":"none"}"#, true),
+            Auth::SignedOut
+        );
+    }
+
+    #[test]
+    fn unknown_method_still_counts_as_signed_in() {
+        assert_eq!(
+            parse_auth_status(r#"{"authMethod":"third_party"}"#, true),
+            Auth::Other("third_party".into())
+        );
+        assert_eq!(
+            parse_auth_status("not json", true),
+            Auth::Other("unknown method".into())
+        );
+    }
+}
