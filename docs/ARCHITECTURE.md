@@ -41,6 +41,12 @@ Keeping a version applies the user's Keep setting; until then the originals are 
 
 ## Grading (milestone 4)
 
+The core requirement: Gradewell never applies one fixed look to every photo. Claude
+diagnoses each photo (type, subject, purpose, light, problems), grades from that
+diagnosis, then renders every version, checks it against the original and fixes what
+fails, up to three passes, before exporting. The task in `skills/prompts/grade.md`
+spells this loop out, and `job.json` / `notes.md` keep the diagnosis and each check.
+
 Each photo is one headless Claude CLI run on the user's subscription:
 
 ```
