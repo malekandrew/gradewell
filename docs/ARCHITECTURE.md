@@ -28,12 +28,13 @@ My Album/
   IMG_4021.JPG
   .gradewell/
     IMG_4021/
-      job.json          # profile used, status, timings
-      natural.jpg
+      source/           # copies of the RAW and JPEG that Claude edits
+      job.json          # profile used, status, versions, timings
+      natural.jpg       # one export per version the profile asks for
       strong.jpg
       adaptive.jpg
       notes.md          # Claude's notes and the main changes
-      settings/*.json   # LightCraft develop settings for each version
+      log.jsonl         # the raw Claude CLI stream, for troubleshooting
 ```
 
 Keeping a version applies the user's Keep setting; until then the originals are untouched.
@@ -47,11 +48,19 @@ claude -p "<task built from the profile>" \
   --output-format stream-json --verbose \
   --strict-mcp-config --mcp-config <lightcraft.json> \
   --append-system-prompt-file <bundled skill> \
-  --allowedTools "mcp__lightcraft__*" \
+  --tools "" --allowedTools mcp__lightcraft \
   --permission-mode dontAsk
 ```
 
-The stream is parsed for progress and shown on the photo's tile.
+- The task comes from `skills/prompts/grade.md`, filled in with the versions, crop and
+  mask choices of the active profile.
+- LightCraft's MCP is the only tool Claude gets, and it is started on the photo's
+  work folder, so the originals next to it are never opened for editing.
+- Photos are graded one at a time from a queue. The stream is parsed into short steps
+  ("Adjusting: white balance", "Exporting natural.jpg") that the album view shows live,
+  and Cancel stops the running photo and clears the queue.
+- Claude ends with a JSON summary (photo type, versions, notes). Only versions whose
+  files exist on disk are recorded in `job.json`. A photo times out after 30 minutes.
 
 ## Skills and updates
 

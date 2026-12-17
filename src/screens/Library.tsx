@@ -1,7 +1,8 @@
 import { inApp, type SetupReport } from "../lib/api";
 import { useAlbums } from "../lib/useAlbums";
 import { useProfiles } from "../lib/useProfiles";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { useGrading } from "../lib/useGrading";
 import { ProfileManager } from "./ProfileManager";
 import { AlbumView } from "./AlbumView";
 import type { UpdateState } from "../lib/updater";
@@ -24,6 +25,11 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
   const albums = useAlbums();
   const profiles = useProfiles();
   const [managing, setManaging] = useState(false);
+  const { current, rescan } = albums;
+  const currentId = current?.id;
+  const grading = useGrading(
+    useCallback((albumId: string) => albumId === currentId && void rescan(albumId, true), [currentId, rescan]),
+  );
 
   return (
     <div className={styles.window}>
@@ -91,6 +97,7 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
             profiles={profiles.list}
             onChooseProfile={(id) => void profiles.choose(id)}
             onManageProfiles={() => setManaging(true)}
+            grading={grading}
           />
         ) : (
           <div className={styles.empty}>

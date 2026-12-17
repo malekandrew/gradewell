@@ -67,6 +67,37 @@ export interface Photo {
   image: string | null;
   /** A short label for the files, such as "CR3 + JPG". */
   kind: string;
+  /** The last grading job, from the photo's .gradewell folder. */
+  job: Job | null;
+}
+
+export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
+
+export interface Version {
+  name: string;
+  file: string;
+  summary: string;
+  changes: string[];
+}
+
+export interface Job {
+  photoId: string;
+  status: JobStatus;
+  versions: Version[];
+  notes: string;
+  error: string | null;
+}
+
+/** A grading progress update from the core. */
+export interface GradingProgress {
+  albumId: string | null;
+  photoId: string | null;
+  status: JobStatus | null;
+  step: string | null;
+  error: string | null;
+  done: number;
+  total: number;
+  running: boolean;
 }
 
 export async function listAlbums(): Promise<Album[]> {
@@ -110,7 +141,7 @@ const preview = {
     const n = id === "a1" ? 14 : 6;
     return Array.from({ length: n }, (_, i) => {
       const name = `IMG_${4012 + i * 3}`;
-      return { id: name, raw: `${name}.CR3`, image: i % 5 === 4 ? null : `${name}.JPG`, kind: i % 5 === 4 ? "CR3" : "CR3 + JPG" };
+      return { id: name, raw: `${name}.CR3`, image: i % 5 === 4 ? null : `${name}.JPG`, kind: i % 5 === 4 ? "CR3" : "CR3 + JPG", job: null };
     });
   },
 };
@@ -176,4 +207,52 @@ export async function deleteProfile(id: string): Promise<ProfileList> {
     return structuredClone(previewProfiles);
   }
   return invoke<ProfileList>("delete_profile", { id });
+}
+
+export async function gradePhotos(albumId: string, photoIds: string[]): Promise<void> {
+  if (!inApp) return previewGrade(albumId, photoIds);
+  return invoke("grade_photos", { albumId, photoIds });
+}
+
+export async function cancelGrading(): Promise<void> {
+  if (!inApp) {
+    previewCancelled = true;
+    return;
+  }
+  return invoke("cancel_grading");
+}
+
+export async function gradingState(): Promise<GradingProgress> {
+  if (!inApp) return { albumId: null, photoId: null, status: null, step: null, error: null, done: 0, total: 0, running: false };
+  return invoke<GradingProgress>("grading_state");
+}
+
+/** Calls `handler` with every grading update. Returns a function that stops listening. */
+export async function onGrading(handler: (p: GradingProgress) => void): Promise<() => void> {
+  if (!inApp) {
+    previewListeners.add(handler);
+    return () => previewListeners.delete(handler);
+  }
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<GradingProgress>("grading", (e) => handler(e.payload));
+}
+
+// A simulated grading run for the browser preview.
+const previewListeners = new Set<(p: GradingProgress) => void>();
+let previewCancelled = false;
+async function previewGrade(albumId: string, photoIds: string[]) {
+  previewCancelled = false;
+  const send = (p: Partial<GradingProgress>) =>
+    previewListeners.forEach((l) => l({ albumId, photoId: null, status: null, step: null, error: null, done: 0, total: photoIds.length, running: true, ...p }));
+  photoIds.forEach((photoId) => send({ photoId, status: "queued" }));
+  const steps = ["Looking at the photo", "Adjusting: white balance", "Adding masks", "Exporting natural.jpg"];
+  for (const [i, photoId] of photoIds.entries()) {
+    for (const step of steps) {
+      if (previewCancelled) return send({ running: false, done: i });
+      send({ photoId, status: "running", step, done: i });
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    send({ photoId, status: "done", done: i + 1 });
+  }
+  send({ running: false, done: photoIds.length });
 }

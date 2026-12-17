@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { thumbnailUrl, type Photo } from "../lib/api";
+import { thumbnailUrl, type JobStatus, type Photo } from "../lib/api";
 import { limiter } from "../lib/limit";
 import styles from "./PhotoTile.module.css";
 
@@ -20,9 +20,18 @@ interface Props {
   index: number;
   selected?: boolean;
   onToggle?: (index: number, event: React.MouseEvent) => void;
+  /** A status from the live grading queue, newer than the photo's job.json. */
+  live?: { status: JobStatus; error: string | null };
 }
 
-export const PhotoTile = memo(function PhotoTile({ photo, index, selected = false, onToggle }: Props) {
+const PILL: Partial<Record<JobStatus, { label: string; className: string }>> = {
+  queued: { label: "Queued", className: "pill-optional" },
+  running: { label: "Grading…", className: "pill-running" },
+  done: { label: "Graded", className: "pill-ready" },
+  failed: { label: "Failed", className: "pill-missing" },
+};
+
+export const PhotoTile = memo(function PhotoTile({ photo, index, selected = false, onToggle, live }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -49,6 +58,10 @@ export const PhotoTile = memo(function PhotoTile({ photo, index, selected = fals
     };
   }, [photo]);
 
+  const status = live?.status ?? photo.job?.status;
+  const error = live?.error ?? photo.job?.error;
+  const pill = status ? PILL[status] : undefined;
+
   return (
     <div className={styles.tile} ref={ref}>
       <button
@@ -61,6 +74,11 @@ export const PhotoTile = memo(function PhotoTile({ photo, index, selected = fals
       >
         {url && <img src={url} alt="" draggable={false} />}
         {failed && <span className={styles.noPreview}>No preview</span>}
+        {pill && (
+          <span className={`pill ${pill.className} ${styles.status}`} title={status === "failed" && error ? error : undefined}>
+            {pill.label}
+          </span>
+        )}
         {onToggle && (
           <span className={`${styles.check} ${selected ? styles.checkOn : ""}`} aria-hidden="true">
             {selected && (

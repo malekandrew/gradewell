@@ -1,10 +1,17 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "skills": [
     {
       "id": "photo-color-grading",
       "path": "photo-color-grading/SKILL.md",
       "description": "Reads a photo, routes it by type, balances it, then builds the requested versions in LightCraft."
+    }
+  ],
+  "prompts": [
+    {
+      "id": "grade",
+      "path": "prompts/grade.md",
+      "description": "The task Gradewell gives Claude for one photo; filled in from the profile."
     }
   ]
 }
