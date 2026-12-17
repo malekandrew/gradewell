@@ -4,6 +4,8 @@ import { useSelection } from "../lib/useSelection";
 import { inApp } from "../lib/api";
 import type { PhotosState } from "../lib/useAlbums";
 import { PhotoTile } from "../components/PhotoTile";
+import { ProfilePicker } from "../components/ProfilePicker";
+import type { ProfileList } from "../lib/api";
 import styles from "./AlbumView.module.css";
 
 interface Props {
@@ -11,10 +13,13 @@ interface Props {
   photos: PhotosState;
   onRefresh: () => void;
   onRemove: () => void;
+  profiles: ProfileList | null;
+  onChooseProfile: (id: string) => void;
+  onManageProfiles: () => void;
 }
 
 /** One album: its header and a grid of its photos, read in place. */
-export function AlbumView({ album, photos, onRefresh, onRemove }: Props) {
+export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChooseProfile, onManageProfiles }: Props) {
   const count = photos.kind === "ready" ? photos.photos.length : null;
   const list = useMemo(() => (photos.kind === "ready" ? photos.photos : []), [photos]);
   const ids = useMemo(() => list.map((p) => p.id), [list]);
@@ -62,13 +67,15 @@ export function AlbumView({ album, photos, onRefresh, onRemove }: Props) {
             {n > 0 ? ` · ${n} selected` : " · read in place, nothing imported"}
           </span>
         </div>
-        <button type="button" className="btn" onClick={onRefresh} aria-label="Refresh album">
+        <button type="button" className="btn" onClick={onRefresh} aria-label="Refresh album" title="Refresh album">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
           </svg>
         </button>
-        <button type="button" className="btn" onClick={() => void confirmRemove()}>
-          Remove album
+        <button type="button" className="btn" onClick={() => void confirmRemove()} aria-label="Remove album" title="Remove album">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+          </svg>
         </button>
         <button
           type="button"
@@ -78,6 +85,7 @@ export function AlbumView({ album, photos, onRefresh, onRemove }: Props) {
         >
           {selection.allSelected ? "Select none" : "Select all"}
         </button>
+        <ProfilePicker list={profiles} onChoose={onChooseProfile} onManage={onManageProfiles} />
         <button type="button" className="btn btn-primary" disabled title="Grading arrives in a later version">
           {n === 0 ? "Grade photos" : `Grade ${n} ${n === 1 ? "photo" : "photos"}`}
         </button>

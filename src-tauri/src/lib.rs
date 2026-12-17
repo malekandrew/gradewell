@@ -4,6 +4,7 @@
 
 mod albums;
 mod hash;
+mod profiles;
 mod scan;
 mod setup;
 mod thumbs;
@@ -13,6 +14,7 @@ use serde::Serialize;
 use tauri::{Manager, State};
 
 use albums::{Album, AlbumStore};
+use profiles::{Profile, ProfileList, ProfileStore};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,6 +97,28 @@ async fn thumbnail(
         .map_err(|e| e.to_string())
 }
 
+/// The saved grading profiles and which one is chosen.
+#[tauri::command]
+fn list_profiles(store: State<'_, ProfileStore>) -> ProfileList {
+    store.list()
+}
+
+/// Creates a profile (empty id) or updates one.
+#[tauri::command]
+fn save_profile(store: State<'_, ProfileStore>, profile: Profile) -> Result<Profile, String> {
+    store.save(profile).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_profile(store: State<'_, ProfileStore>, id: String) -> Result<ProfileList, String> {
+    store.delete(&id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_active_profile(store: State<'_, ProfileStore>, id: String) -> Result<(), String> {
+    store.set_active(&id).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -104,6 +128,7 @@ pub fn run() {
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             app.manage(AlbumStore::open(data.join("albums.json")));
+            app.manage(ProfileStore::open(data.join("profiles.json")));
             #[cfg(desktop)]
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -116,7 +141,11 @@ pub fn run() {
             add_album,
             remove_album,
             scan_album,
-            thumbnail
+            thumbnail,
+            list_profiles,
+            save_profile,
+            delete_profile,
+            set_active_profile
         ])
         .run(tauri::generate_context!())
         .expect("error while running Gradewell");

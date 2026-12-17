@@ -114,3 +114,66 @@ const preview = {
     });
   },
 };
+
+export interface Profile {
+  /** Empty for a profile that hasn't been saved yet. */
+  id: string;
+  name: string;
+  versions: { natural: boolean; strong: boolean; adaptive: boolean };
+  crop: boolean;
+  aiMasks: boolean;
+}
+
+export interface ProfileList {
+  profiles: Profile[];
+  activeId: string;
+}
+
+/** A one-line summary such as "Natural + strong + adaptive · crop". */
+export function describeProfile(p: Profile): string {
+  const v = (["natural", "strong", "adaptive"] as const).filter((k) => p.versions[k]);
+  const versions = v.map((k, i) => (i === 0 ? k[0].toUpperCase() + k.slice(1) : k)).join(" + ");
+  return `${versions} · ${p.crop ? "crop" : "no crop"}`;
+}
+
+const previewProfiles: ProfileList = {
+  activeId: "full-grade",
+  profiles: [
+    { id: "colour-only", name: "Colour only", versions: { natural: true, strong: false, adaptive: false }, crop: false, aiMasks: false },
+    { id: "full-grade", name: "Full grade", versions: { natural: true, strong: true, adaptive: true }, crop: true, aiMasks: true },
+  ],
+};
+
+export async function listProfiles(): Promise<ProfileList> {
+  if (!inApp) return structuredClone(previewProfiles);
+  return invoke<ProfileList>("list_profiles");
+}
+
+export async function setActiveProfile(id: string): Promise<void> {
+  if (!inApp) {
+    previewProfiles.activeId = id;
+    return;
+  }
+  return invoke("set_active_profile", { id });
+}
+
+/** Creates the profile (empty id) or updates it. Rejects with a readable reason. */
+export async function saveProfile(profile: Profile): Promise<Profile> {
+  if (!inApp) {
+    const saved = { ...profile, id: profile.id || profile.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") };
+    const i = previewProfiles.profiles.findIndex((p) => p.id === saved.id);
+    if (i >= 0) previewProfiles.profiles[i] = saved;
+    else previewProfiles.profiles.push(saved);
+    return saved;
+  }
+  return invoke<Profile>("save_profile", { profile });
+}
+
+export async function deleteProfile(id: string): Promise<ProfileList> {
+  if (!inApp) {
+    previewProfiles.profiles = previewProfiles.profiles.filter((p) => p.id !== id);
+    if (previewProfiles.activeId === id) previewProfiles.activeId = previewProfiles.profiles[0].id;
+    return structuredClone(previewProfiles);
+  }
+  return invoke<ProfileList>("delete_profile", { id });
+}
