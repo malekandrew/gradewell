@@ -1,5 +1,6 @@
 import { inApp, type SetupReport } from "../lib/api";
 import { useAlbums } from "../lib/useAlbums";
+import { useProfiles } from "../lib/useProfiles";
 import { AlbumView } from "./AlbumView";
 import type { UpdateState } from "../lib/updater";
 import { Logo } from "../components/Logo";
@@ -19,6 +20,7 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
   const claude = report?.checks.find((c) => c.id === "claude");
   const mcp = report?.checks.find((c) => c.id === "mcp");
   const albums = useAlbums();
+  const profiles = useProfiles();
 
   return (
     <div className={styles.window}>
@@ -83,6 +85,9 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
             photos={albums.photos}
             onRefresh={() => void albums.rescan(albums.current!.id)}
             onRemove={() => void albums.remove(albums.current!.id)}
+            profiles={profiles.list}
+            onChooseProfile={(id) => void profiles.choose(id)}
+            onManageProfiles={() => {}}
           />
         ) : (
           <div className={styles.empty}>

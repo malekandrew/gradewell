@@ -114,3 +114,45 @@ const preview = {
     });
   },
 };
+
+export interface Profile {
+  /** Empty for a profile that hasn't been saved yet. */
+  id: string;
+  name: string;
+  versions: { natural: boolean; strong: boolean; adaptive: boolean };
+  crop: boolean;
+  aiMasks: boolean;
+}
+
+export interface ProfileList {
+  profiles: Profile[];
+  activeId: string;
+}
+
+/** A one-line summary such as "Natural + strong + adaptive · crop". */
+export function describeProfile(p: Profile): string {
+  const v = (["natural", "strong", "adaptive"] as const).filter((k) => p.versions[k]);
+  const versions = v.map((k, i) => (i === 0 ? k[0].toUpperCase() + k.slice(1) : k)).join(" + ");
+  return `${versions} · ${p.crop ? "crop" : "no crop"}`;
+}
+
+const previewProfiles: ProfileList = {
+  activeId: "full-grade",
+  profiles: [
+    { id: "colour-only", name: "Colour only", versions: { natural: true, strong: false, adaptive: false }, crop: false, aiMasks: false },
+    { id: "full-grade", name: "Full grade", versions: { natural: true, strong: true, adaptive: true }, crop: true, aiMasks: true },
+  ],
+};
+
+export async function listProfiles(): Promise<ProfileList> {
+  if (!inApp) return structuredClone(previewProfiles);
+  return invoke<ProfileList>("list_profiles");
+}
+
+export async function setActiveProfile(id: string): Promise<void> {
+  if (!inApp) {
+    previewProfiles.activeId = id;
+    return;
+  }
+  return invoke("set_active_profile", { id });
+}
