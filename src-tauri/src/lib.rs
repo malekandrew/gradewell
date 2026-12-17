@@ -6,6 +6,7 @@ mod albums;
 mod hash;
 mod scan;
 mod setup;
+mod thumbs;
 mod tools;
 
 use serde::Serialize;
@@ -67,6 +68,33 @@ async fn scan_album(store: State<'_, AlbumStore>, id: String) -> Result<Vec<scan
         .map_err(|e| e.to_string())
 }
 
+/// Returns the path of a cached thumbnail for a photo file inside an album.
+#[tauri::command]
+async fn thumbnail(
+    app: tauri::AppHandle,
+    store: State<'_, AlbumStore>,
+    path: String,
+) -> Result<String, String> {
+    let src = std::path::PathBuf::from(&path);
+    // Only make thumbnails for files inside a known album.
+    let escapes = src
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir));
+    if escapes || !store.list().iter().any(|a| src.starts_with(&a.path)) {
+        return Err("that file is not in an album".into());
+    }
+    let cache = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| e.to_string())?
+        .join("thumbs");
+    tauri::async_runtime::spawn_blocking(move || thumbs::thumbnail(&src, &cache))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(|p| p.to_string_lossy().into_owned())
+        .map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -87,7 +115,8 @@ pub fn run() {
             list_albums,
             add_album,
             remove_album,
-            scan_album
+            scan_album,
+            thumbnail
         ])
         .run(tauri::generate_context!())
         .expect("error while running Gradewell");
