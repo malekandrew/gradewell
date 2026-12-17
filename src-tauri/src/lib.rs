@@ -3,6 +3,7 @@
 //! Tauri commands.
 
 mod albums;
+mod grade;
 mod hash;
 mod profiles;
 mod scan;

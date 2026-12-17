@@ -1,0 +1,204 @@
+//! The per-photo work folder. Everything Gradewell makes for a photo lives
+//! in `<album>/.gradewell/<photo id>/` until the user keeps a version:
+//!
+//! ```text
+//! .gradewell/IMG_4021/
+//!   job.json        status, profile used, versions made, timings
+//!   source/         clones of the original files that LightCraft edits
+//!   natural.jpg     one file per version
+//!   strong.jpg
+//!   adaptive.jpg
+//!   notes.md        Claude's notes
+//!   log.jsonl       the raw Claude run, for troubleshooting
+//! ```
+//!
+//! The originals are never opened for writing: LightCraft works on clones
+//! in `source/` (copy-on-write on APFS, so they take no extra space).
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::profiles::Profile;
+use crate::scan::Photo;
+
+pub const DIR: &str = ".gradewell";
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum JobStatus {
+    Queued,
+    Running,
+    Done,
+    Failed,
+    Cancelled,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Version {
+    /// natural, strong or adaptive.
+    pub name: String,
+    /// File name inside the photo's work folder.
+    pub file: String,
+    /// One line on the look, such as "Black and white: strong shapes, mixed light".
+    #[serde(default)]
+    pub summary: String,
+    /// The changes that mattered most, such as "Exposure +0.35".
+    #[serde(default)]
+    pub changes: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Job {
+    pub photo_id: String,
+    pub status: JobStatus,
+    pub profile: Profile,
+    #[serde(default)]
+    pub versions: Vec<Version>,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub error: Option<String>,
+    /// Seconds since the Unix epoch.
+    pub queued_at: u64,
+    #[serde(default)]
+    pub started_at: Option<u64>,
+    #[serde(default)]
+    pub finished_at: Option<u64>,
+    #[serde(default)]
+    pub cost_usd: Option<f64>,
+}
+
+pub fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// The work folder for one photo.
+pub fn photo_dir(album: &Path, photo_id: &str) -> PathBuf {
+    album.join(DIR).join(sanitize(photo_id))
+}
+
+/// Keeps a photo id safe to use as a folder name.
+fn sanitize(id: &str) -> String {
+    let s: String = id
+        .chars()
+        .map(|c| match c {
+            '/' | '\\' | ':' | '\0' => '_',
+            c => c,
+        })
+        .collect();
+    match s.as_str() {
+        "" | "." | ".." => "_".into(),
+        _ => s,
+    }
+}
+
+/// Creates the work folder and clones the photo's files into `source/`.
+/// Returns the clone of the file LightCraft should edit (the RAW when there
+/// is one) and the folder.
+pub fn prepare(album: &Path, photo: &Photo) -> std::io::Result<(PathBuf, PathBuf)> {
+    let dir = photo_dir(album, &photo.id);
+    let source = dir.join("source");
+    std::fs::create_dir_all(&source)?;
+    let mut edit = None;
+    for original in [&photo.raw, &photo.image].into_iter().flatten() {
+        let name = original.file_name().ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "photo has no file name")
+        })?;
+        let clone = source.join(name);
+        if !clone.exists() {
+            // On APFS, std::fs::copy makes a copy-on-write clone.
+            std::fs::copy(original, &clone)?;
+        }
+        edit.get_or_insert(clone);
+    }
+    let edit = edit
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "photo has no files"))?;
+    Ok((edit, dir))
+}
+
+pub fn write_job(dir: &Path, job: &Job) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    let tmp = dir.join("job.json.tmp");
+    let json = serde_json::to_string_pretty(job).map_err(std::io::Error::other)?;
+    std::fs::write(&tmp, json)?;
+    std::fs::rename(&tmp, dir.join("job.json"))
+}
+
+pub fn read_job(dir: &Path) -> Option<Job> {
+    let s = std::fs::read_to_string(dir.join("job.json")).ok()?;
+    serde_json::from_str(&s).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::profiles::starter_profiles;
+
+    fn tempdir(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("gradewell-ws-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn prepares_clones_and_leaves_originals_alone() {
+        let album = tempdir("prep");
+        std::fs::write(album.join("IMG_1.CR3"), b"raw").unwrap();
+        std::fs::write(album.join("IMG_1.JPG"), b"jpg").unwrap();
+        let photo = Photo {
+            id: "IMG_1".into(),
+            raw: Some(album.join("IMG_1.CR3")),
+            image: Some(album.join("IMG_1.JPG")),
+            kind: "CR3 + JPG".into(),
+            job: None,
+        };
+        let (edit, dir) = prepare(&album, &photo).unwrap();
+        assert_eq!(dir, album.join(".gradewell/IMG_1"));
+        assert_eq!(edit, dir.join("source/IMG_1.CR3"));
+        assert!(dir.join("source/IMG_1.JPG").is_file());
+        assert_eq!(std::fs::read(album.join("IMG_1.CR3")).unwrap(), b"raw");
+        // Preparing again is harmless.
+        prepare(&album, &photo).unwrap();
+        std::fs::remove_dir_all(&album).unwrap();
+    }
+
+    #[test]
+    fn job_round_trip() {
+        let dir = tempdir("job");
+        let job = Job {
+            photo_id: "IMG_1".into(),
+            status: JobStatus::Done,
+            profile: starter_profiles().profiles[0].clone(),
+            versions: vec![Version {
+                name: "natural".into(),
+                file: "natural.jpg".into(),
+                summary: "Balanced".into(),
+                changes: vec!["Exposure +0.2".into()],
+            }],
+            notes: "Fine light.".into(),
+            error: None,
+            queued_at: 1,
+            started_at: Some(2),
+            finished_at: Some(3),
+            cost_usd: None,
+        };
+        write_job(&dir, &job).unwrap();
+        assert_eq!(read_job(&dir), Some(job));
+        assert_eq!(read_job(&dir.join("missing")), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn ids_cannot_escape_the_work_folder() {
+        let album = Path::new("/a");
+        assert_eq!(photo_dir(album, "../x"), Path::new("/a/.gradewell/.._x"));
+        assert_eq!(photo_dir(album, ".."), Path::new("/a/.gradewell/_"));
+    }
+}

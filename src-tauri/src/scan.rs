@@ -15,7 +15,7 @@ const RAW_EXT: &[&str] = &[
 /// Processed image formats Gradewell recognises.
 const IMAGE_EXT: &[&str] = &["jpg", "jpeg", "heic", "heif", "png", "tif", "tiff"];
 
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Photo {
     /// The file name without extension (the RAW file's when there is one),
@@ -25,6 +25,8 @@ pub struct Photo {
     pub image: Option<PathBuf>,
     /// A short label for the files, such as "CR3 + JPG".
     pub kind: String,
+    /// The last grading job for this photo, read from its work folder.
+    pub job: Option<crate::grade::workspace::Job>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -91,6 +93,7 @@ pub fn scan(folder: &Path) -> Result<Vec<Photo>, ScanError> {
             raw: None,
             image: None,
             kind: String::new(),
+            job: None,
         });
         let slot = match kind {
             Kind::Raw => &mut photo.raw,
@@ -116,6 +119,9 @@ pub fn scan(folder: &Path) -> Result<Vec<Photo>, ScanError> {
                 (Some(f), None) | (None, Some(f)) => ext_label(f),
                 (None, None) => unreachable!("a group always has a file"),
             };
+            p.job = crate::grade::workspace::read_job(&crate::grade::workspace::photo_dir(
+                folder, &p.id,
+            ));
             p
         })
         .collect();
