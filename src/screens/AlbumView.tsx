@@ -1,4 +1,6 @@
+import { useEffect, useMemo } from "react";
 import type { Album } from "../lib/api";
+import { useSelection } from "../lib/useSelection";
 import { inApp } from "../lib/api";
 import type { PhotosState } from "../lib/useAlbums";
 import { PhotoTile } from "../components/PhotoTile";
@@ -14,6 +16,30 @@ interface Props {
 /** One album: its header and a grid of its photos, read in place. */
 export function AlbumView({ album, photos, onRefresh, onRemove }: Props) {
   const count = photos.kind === "ready" ? photos.photos.length : null;
+  const list = useMemo(() => (photos.kind === "ready" ? photos.photos : []), [photos]);
+  const ids = useMemo(() => list.map((p) => p.id), [list]);
+  const selection = useSelection(ids);
+  const { clear, selectAll } = selection;
+
+  // A new album starts with nothing selected.
+  useEffect(() => clear(), [album.id, clear]);
+
+  // ⌘A selects every photo, Escape clears the selection.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        selectAll();
+      } else if (e.key === "Escape") {
+        clear();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectAll, clear]);
+
+  const n = selection.selected.size;
 
   const confirmRemove = async () => {
     const message = `Remove “${album.name}” from Gradewell? The folder and its photos stay where they are.`;
@@ -32,7 +58,8 @@ export function AlbumView({ album, photos, onRefresh, onRemove }: Props) {
           <h1>{album.name}</h1>
           <span className={styles.sub}>
             {album.path}
-            {count !== null && ` · ${count} ${count === 1 ? "photo" : "photos"}`} · read in place, nothing imported
+            {count !== null && ` · ${count} ${count === 1 ? "photo" : "photos"}`}
+            {n > 0 ? ` · ${n} selected` : " · read in place, nothing imported"}
           </span>
         </div>
         <button type="button" className="btn" onClick={onRefresh} aria-label="Refresh album">
@@ -42,6 +69,17 @@ export function AlbumView({ album, photos, onRefresh, onRemove }: Props) {
         </button>
         <button type="button" className="btn" onClick={() => void confirmRemove()}>
           Remove album
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={selection.allSelected ? selection.clear : selection.selectAll}
+          disabled={ids.length === 0}
+        >
+          {selection.allSelected ? "Select none" : "Select all"}
+        </button>
+        <button type="button" className="btn btn-primary" disabled title="Grading arrives in a later version">
+          {n === 0 ? "Grade photos" : `Grade ${n} ${n === 1 ? "photo" : "photos"}`}
         </button>
       </header>
 
@@ -59,7 +97,13 @@ export function AlbumView({ album, photos, onRefresh, onRemove }: Props) {
         {photos.kind === "ready" && photos.photos.length > 0 && (
           <div className={styles.grid}>
             {photos.photos.map((p, i) => (
-              <PhotoTile key={p.id} photo={p} index={i} />
+              <PhotoTile
+                key={p.id}
+                photo={p}
+                index={i}
+                selected={selection.selected.has(p.id)}
+                onToggle={(index, e) => selection.toggle(index, e.shiftKey)}
+              />
             ))}
           </div>
         )}
