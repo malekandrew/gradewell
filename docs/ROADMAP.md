@@ -7,6 +7,17 @@ Each milestone ships as its own pull request.
 | 1 | Foundation | Tauri app (Rust core, React UI), brand, setup check, in-app updater, bundled skills, CI, semantic-release DMG releases | Done |
 | 2 | Albums | Add a folder as an album, scan photos in place, pair RAW + JPEG, fast thumbnails, select one or all, remember albums | Done |
 | 3 | Profiles | Profile picker in the toolbar, "Manage profiles…" editor: natural, strong, adaptive, crop on or off, AI masks | Done |
-| 4 | Grading engine | Per-photo `.gradewell/<photo>/` workspace, Claude CLI in headless mode with the LightCraft MCP and bundled skills, queue with progress and cancel | In review |
+| 4 | Grading engine | Per-photo `.gradewell/<photo>/` workspace, Claude CLI in headless mode with the LightCraft MCP and bundled skills, queue with progress and cancel | Done |
 | 5 | Review and Keep | Compare original and versions, Claude's notes, Keep with every option as a setting (replace, beside, export to folder; RAW handling), discard | Next |
 | 6 | Settings and polish | Settings window (Keep behaviour, model, concurrency, update checks), menus and shortcuts, error recovery, first-run tips | Planned |
+
+## Maybe later
+
+Ideas we'll build only if real use shows a need for them.
+
+- **Check the checks.** Read each photo's `log.jsonl` and confirm that Claude rendered
+  the photo before editing and rendered each version after its last change. Mark the
+  photo as unchecked if it skipped a step.
+- **Independent review.** After grading, a separate short Claude run that sees only the
+  original and the exports judges each version and sends failures back for one more fix
+  pass. Would be a profile option, since it uses more of the subscription.
