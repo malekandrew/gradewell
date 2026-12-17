@@ -9,3 +9,4 @@
 .caption { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
 .caption span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kind { color: var(--fog); white-space: nowrap; }
+.status { position: absolute; top: 8px; right: 8px; }

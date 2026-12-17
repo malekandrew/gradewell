@@ -1,0 +1,7 @@
+.bar { display: flex; align-items: center; gap: 14px; padding: 10px 28px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 12px; }
+.count { color: var(--steel-text); font-weight: 600; white-space: nowrap; }
+.track { flex: 0 0 240px; height: 6px; border-radius: 3px; background: var(--graphite); overflow: hidden; }
+.fill { height: 100%; background: var(--steel); transition: width .3s; }
+.step { flex: 1; min-width: 0; color: var(--fog); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cancel { border: 0; background: transparent; color: var(--steel-text); font-weight: 600; padding: 4px 0; }
+.cancel:hover { color: var(--paper); }

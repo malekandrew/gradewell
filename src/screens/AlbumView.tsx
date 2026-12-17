@@ -6,6 +6,8 @@ import type { PhotosState } from "../lib/useAlbums";
 import { PhotoTile } from "../components/PhotoTile";
 import { ProfilePicker } from "../components/ProfilePicker";
 import type { ProfileList } from "../lib/api";
+import type { useGrading } from "../lib/useGrading";
+import { GradingBar } from "../components/GradingBar";
 import styles from "./AlbumView.module.css";
 
 interface Props {
@@ -16,10 +18,11 @@ interface Props {
   profiles: ProfileList | null;
   onChooseProfile: (id: string) => void;
   onManageProfiles: () => void;
+  grading: ReturnType<typeof useGrading>;
 }
 
 /** One album: its header and a grid of its photos, read in place. */
-export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChooseProfile, onManageProfiles }: Props) {
+export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChooseProfile, onManageProfiles, grading }: Props) {
   const count = photos.kind === "ready" ? photos.photos.length : null;
   const list = useMemo(() => (photos.kind === "ready" ? photos.photos : []), [photos]);
   const ids = useMemo(() => list.map((p) => p.id), [list]);
@@ -86,10 +89,21 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
           {selection.allSelected ? "Select none" : "Select all"}
         </button>
         <ProfilePicker list={profiles} onChoose={onChooseProfile} onManage={onManageProfiles} />
-        <button type="button" className="btn btn-primary" disabled title="Grading arrives in a later version">
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={n === 0 || !profiles}
+          title={n === 0 ? "Select photos to grade" : undefined}
+          onClick={() => {
+            void grading.start(album.id, [...selection.selected]).catch((e) => alert(String(e)));
+            selection.clear();
+          }}
+        >
           {n === 0 ? "Grade photos" : `Grade ${n} ${n === 1 ? "photo" : "photos"}`}
         </button>
       </header>
+
+      {grading.progress?.running && <GradingBar progress={grading.progress} onCancel={() => void grading.cancel()} />}
 
       <div className={styles.body}>
         {photos.kind === "loading" && <p className={styles.note}>Reading the folder…</p>}
@@ -110,6 +124,7 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
                 photo={p}
                 index={i}
                 selected={selection.selected.has(p.id)}
+                live={grading.statuses[`${album.id}/${p.id}`]}
                 onToggle={(index, e) => selection.toggle(index, e.shiftKey)}
               />
             ))}

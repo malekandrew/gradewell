@@ -23,8 +23,8 @@ export function useAlbums() {
     });
   }, []);
 
-  const rescan = useCallback(async (id: string) => {
-    setPhotos({ kind: "loading" });
+  const rescan = useCallback(async (id: string, quiet = false) => {
+    if (!quiet) setPhotos({ kind: "loading" });
     try {
       const list = await scanAlbum(id);
       setPhotos({ kind: "ready", photos: list });
@@ -45,7 +45,7 @@ export function useAlbums() {
 
   // Pick up photos added or removed in Finder when the window comes back.
   useEffect(() => {
-    const onFocus = () => currentId && void rescan(currentId);
+    const onFocus = () => currentId && void rescan(currentId, true);
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [currentId, rescan]);
