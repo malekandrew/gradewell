@@ -2,4 +2,6 @@
 #![allow(dead_code)]
 
 pub mod prompt;
+pub mod runner;
+pub mod stream;
 pub mod workspace;
