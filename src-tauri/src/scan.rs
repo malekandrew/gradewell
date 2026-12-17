@@ -18,7 +18,8 @@ const IMAGE_EXT: &[&str] = &["jpg", "jpeg", "heic", "heif", "png", "tif", "tiff"
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Photo {
-    /// The shared file name without extension, unique within the album.
+    /// The file name without extension (the RAW file's when there is one),
+    /// unique within the album.
     pub id: String,
     pub raw: Option<PathBuf>,
     pub image: Option<PathBuf>,
@@ -104,6 +105,12 @@ pub fn scan(folder: &Path) -> Result<Vec<Photo>, ScanError> {
     let mut photos: Vec<Photo> = groups
         .into_values()
         .map(|mut p| {
+            // Name the photo after its RAW file when it has one (the camera's
+            // own name), so the id never depends on directory order.
+            let named = p.raw.as_ref().or(p.image.as_ref());
+            if let Some(stem) = named.and_then(|f| f.file_stem()).and_then(|s| s.to_str()) {
+                p.id = stem.to_string();
+            }
             p.kind = match (&p.raw, &p.image) {
                 (Some(r), Some(i)) => format!("{} + {}", ext_label(r), ext_label(i)),
                 (Some(f), None) | (None, Some(f)) => ext_label(f),
