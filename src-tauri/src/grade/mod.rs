@@ -1,7 +1,361 @@
-// Parts of the engine land one commit at a time; the queue wires them up.
-#![allow(dead_code)]
+//! The grading engine: a queue of photos, graded one at a time by a
+//! headless Claude run with LightCraft, each in its own work folder.
 
 pub mod prompt;
 pub mod runner;
 pub mod stream;
 pub mod workspace;
+
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::albums::Album;
+use crate::profiles::Profile;
+use crate::scan::Photo;
+use workspace::{Job, JobStatus, Version};
+
+/// The longest one photo may take before it is stopped.
+const PHOTO_LIMIT: Duration = Duration::from_secs(30 * 60);
+/// The event the UI listens to for progress.
+pub const EVENT: &str = "grading";
+
+struct Task {
+    album: Album,
+    photo: Photo,
+    profile: Profile,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Progress {
+    /// The photo this update is about, if any.
+    pub album_id: Option<String>,
+    pub photo_id: Option<String>,
+    pub status: Option<JobStatus>,
+    /// What Claude is doing now, such as "Adjusting: white balance".
+    pub step: Option<String>,
+    pub error: Option<String>,
+    /// Photos finished (graded, failed or cancelled) in this batch.
+    pub done: usize,
+    pub total: usize,
+    pub running: bool,
+}
+
+#[derive(Default)]
+struct State {
+    pending: VecDeque<Task>,
+    current: Option<(String, String)>,
+    step: Option<String>,
+    done: usize,
+    total: usize,
+    worker: bool,
+}
+
+#[derive(Default)]
+pub struct Queue {
+    state: Mutex<State>,
+    cancel: Arc<AtomicBool>,
+}
+
+impl Queue {
+    /// Adds photos to the queue and starts the worker if it is idle.
+    /// Photos already queued or grading are skipped.
+    pub fn enqueue(&self, app: &AppHandle, album: &Album, photos: Vec<Photo>, profile: &Profile) {
+        let mut st = self.state.lock().expect("queue lock");
+        if !st.worker {
+            st.done = 0;
+            st.total = 0;
+        }
+        for photo in photos {
+            let busy = st.current.as_ref() == Some(&(album.id.clone(), photo.id.clone()))
+                || st
+                    .pending
+                    .iter()
+                    .any(|t| t.album.id == album.id && t.photo.id == photo.id);
+            if busy {
+                continue;
+            }
+            let dir = workspace::photo_dir(&album.path, &photo.id);
+            let _ = workspace::write_job(&dir, &new_job(&photo.id, profile, JobStatus::Queued));
+            emit(
+                app,
+                Progress {
+                    album_id: Some(album.id.clone()),
+                    photo_id: Some(photo.id.clone()),
+                    status: Some(JobStatus::Queued),
+                    done: st.done,
+                    total: st.total + 1,
+                    running: true,
+                    ..Default::default()
+                },
+            );
+            st.total += 1;
+            st.pending.push_back(Task {
+                album: album.clone(),
+                photo,
+                profile: profile.clone(),
+            });
+        }
+        if !st.worker && !st.pending.is_empty() {
+            st.worker = true;
+            self.cancel.store(false, Ordering::Relaxed);
+            let app = app.clone();
+            std::thread::spawn(move || worker(app));
+        }
+    }
+
+    /// Stops the photo being graded and drops the rest of the queue.
+    pub fn cancel_all(&self, app: &AppHandle) {
+        let mut st = self.state.lock().expect("queue lock");
+        for t in st.pending.drain(..) {
+            let dir = workspace::photo_dir(&t.album.path, &t.photo.id);
+            let mut job = new_job(&t.photo.id, &t.profile, JobStatus::Cancelled);
+            job.finished_at = Some(workspace::now());
+            let _ = workspace::write_job(&dir, &job);
+            emit(
+                app,
+                Progress {
+                    album_id: Some(t.album.id.clone()),
+                    photo_id: Some(t.photo.id.clone()),
+                    status: Some(JobStatus::Cancelled),
+                    running: true,
+                    ..Default::default()
+                },
+            );
+        }
+        st.total = st.done + usize::from(st.current.is_some());
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+
+    /// The queue's state now, for a window that opens mid-batch.
+    pub fn snapshot(&self) -> Progress {
+        let st = self.state.lock().expect("queue lock");
+        Progress {
+            album_id: st.current.as_ref().map(|c| c.0.clone()),
+            photo_id: st.current.as_ref().map(|c| c.1.clone()),
+            status: st.current.as_ref().map(|_| JobStatus::Running),
+            step: st.step.clone(),
+            error: None,
+            done: st.done,
+            total: st.total,
+            running: st.worker,
+        }
+    }
+}
+
+fn new_job(photo_id: &str, profile: &Profile, status: JobStatus) -> Job {
+    Job {
+        photo_id: photo_id.into(),
+        status,
+        profile: profile.clone(),
+        versions: vec![],
+        notes: String::new(),
+        error: None,
+        queued_at: workspace::now(),
+        started_at: None,
+        finished_at: None,
+        cost_usd: None,
+    }
+}
+
+fn emit(app: &AppHandle, p: Progress) {
+    let _ = app.emit(EVENT, p);
+}
+
+fn worker(app: AppHandle) {
+    let queue = app.state::<Queue>();
+    loop {
+        let task = {
+            let mut st = queue.state.lock().expect("queue lock");
+            match st.pending.pop_front() {
+                Some(t) => {
+                    st.current = Some((t.album.id.clone(), t.photo.id.clone()));
+                    st.step = None;
+                    t
+                }
+                None => {
+                    st.worker = false;
+                    st.current = None;
+                    let p = Progress {
+                        done: st.done,
+                        total: st.total,
+                        running: false,
+                        ..Default::default()
+                    };
+                    drop(st);
+                    emit(&app, p);
+                    return;
+                }
+            }
+        };
+        queue.cancel.store(false, Ordering::Relaxed);
+        let status = grade_one(&app, &queue, &task);
+        let mut st = queue.state.lock().expect("queue lock");
+        st.done += 1;
+        st.current = None;
+        emit(
+            &app,
+            Progress {
+                album_id: Some(task.album.id.clone()),
+                photo_id: Some(task.photo.id.clone()),
+                status: Some(status.0),
+                error: status.1,
+                done: st.done,
+                total: st.total,
+                running: true,
+                ..Default::default()
+            },
+        );
+    }
+}
+
+/// Grades one photo and records the outcome in its job.json.
+fn grade_one(app: &AppHandle, queue: &Queue, task: &Task) -> (JobStatus, Option<String>) {
+    let mut job = new_job(&task.photo.id, &task.profile, JobStatus::Running);
+    job.started_at = Some(workspace::now());
+    let dir = workspace::photo_dir(&task.album.path, &task.photo.id);
+    let progress = |step: Option<String>| {
+        let st = queue.state.lock().expect("queue lock");
+        Progress {
+            album_id: Some(task.album.id.clone()),
+            photo_id: Some(task.photo.id.clone()),
+            status: Some(JobStatus::Running),
+            step,
+            done: st.done,
+            total: st.total,
+            running: true,
+            ..Default::default()
+        }
+    };
+
+    let result = (|| -> Result<(Vec<Version>, String, Option<f64>), String> {
+        let (edit, dir) = workspace::prepare(&task.album.path, &task.photo)
+            .map_err(|e| format!("could not prepare the work folder: {e}"))?;
+        let _ = workspace::write_job(&dir, &job);
+        emit(app, progress(Some("Starting Claude".into())));
+
+        let tools = find_tools(app)?;
+        let template = std::fs::read_to_string(skills_dir(app)?.join("prompts/grade.md"))
+            .map_err(|e| format!("the bundled grading prompt is missing: {e}"))?;
+        let prompt = prompt::build(&template, &task.profile, &edit, &dir);
+        let outcome = runner::run(&tools, &prompt, &dir, PHOTO_LIMIT, &queue.cancel, |step| {
+            queue.state.lock().expect("queue lock").step = Some(step.to_string());
+            emit(app, progress(Some(step.to_string())));
+        })
+        .map_err(|e| e.to_string())?;
+
+        let versions = collect_versions(&dir, &task.profile, outcome.summary.as_ref());
+        if versions.is_empty() {
+            return Err("Claude finished, but no versions were exported".into());
+        }
+        let notes = outcome
+            .summary
+            .map(|s| s.notes)
+            .unwrap_or(outcome.final_text);
+        let _ = std::fs::write(dir.join("notes.md"), &notes);
+        Ok((versions, notes, outcome.cost_usd))
+    })();
+
+    job.finished_at = Some(workspace::now());
+    let status = match result {
+        Ok((versions, notes, cost)) => {
+            job.status = JobStatus::Done;
+            job.versions = versions;
+            job.notes = notes;
+            job.cost_usd = cost;
+            (JobStatus::Done, None)
+        }
+        Err(e) if e == "cancelled" => {
+            job.status = JobStatus::Cancelled;
+            (JobStatus::Cancelled, None)
+        }
+        Err(e) => {
+            job.status = JobStatus::Failed;
+            job.error = Some(e.clone());
+            (JobStatus::Failed, Some(e))
+        }
+    };
+    let _ = workspace::write_job(&dir, &job);
+    status
+}
+
+/// The versions that really exist on disk, in profile order, with Claude's
+/// descriptions where it gave them.
+pub fn collect_versions(
+    dir: &Path,
+    profile: &Profile,
+    summary: Option<&stream::Summary>,
+) -> Vec<Version> {
+    prompt::wanted_versions(profile)
+        .into_iter()
+        .filter_map(|name| {
+            let described = summary.and_then(|s| s.versions.iter().find(|v| v.name == name));
+            let file = described
+                .map(|v| v.file.clone())
+                .filter(|f| !f.contains('/') && dir.join(f).is_file())
+                .unwrap_or_else(|| format!("{name}.jpg"));
+            dir.join(&file).is_file().then(|| Version {
+                name: name.to_string(),
+                file,
+                summary: described.map(|v| v.summary.clone()).unwrap_or_default(),
+                changes: described.map(|v| v.changes.clone()).unwrap_or_default(),
+            })
+        })
+        .collect()
+}
+
+fn skills_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .resolve("skills", tauri::path::BaseDirectory::Resource)
+        .map_err(|e| format!("the bundled skills are missing: {e}"))
+}
+
+fn find_tools(app: &AppHandle) -> Result<runner::Tools, String> {
+    let claude =
+        crate::tools::find_claude().ok_or("the Claude CLI was not found; run the setup check")?;
+    let lightcraft = crate::tools::find_lightcraft_app()
+        .ok_or("LightCraft was not found in Applications; run the setup check")?;
+    Ok(runner::Tools {
+        claude,
+        lightcraft_cli: crate::tools::lightcraft_cli(&lightcraft),
+        skill_file: skills_dir(app)?.join("photo-color-grading/SKILL.md"),
+        env: vec![("PATH".into(), crate::tools::login_shell_path())],
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::profiles::starter_profiles;
+
+    #[test]
+    fn only_versions_on_disk_count() {
+        let dir = std::env::temp_dir().join(format!("gradewell-collect-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("natural.jpg"), b"x").unwrap();
+        std::fs::write(dir.join("adaptive-bw.jpg"), b"x").unwrap();
+        let full = starter_profiles().profiles[1].clone();
+        let summary = stream::parse_summary(
+            r#"{"versions":[{"name":"adaptive","file":"adaptive-bw.jpg","summary":"Black and white"},
+                            {"name":"strong","file":"strong.jpg"}]}"#,
+        );
+        let v = collect_versions(&dir, &full, summary.as_ref());
+        let names: Vec<_> = v
+            .iter()
+            .map(|v| (v.name.as_str(), v.file.as_str()))
+            .collect();
+        assert_eq!(
+            names,
+            [("natural", "natural.jpg"), ("adaptive", "adaptive-bw.jpg")]
+        );
+        assert_eq!(v[1].summary, "Black and white");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

@@ -120,6 +120,52 @@ fn set_active_profile(store: State<'_, ProfileStore>, id: String) -> Result<(), 
     store.set_active(&id).map_err(|e| e.to_string())
 }
 
+/// Queues photos for grading with the chosen profile.
+#[tauri::command]
+async fn grade_photos(
+    app: tauri::AppHandle,
+    albums: State<'_, AlbumStore>,
+    profiles: State<'_, ProfileStore>,
+    queue: State<'_, grade::Queue>,
+    album_id: String,
+    photo_ids: Vec<String>,
+) -> Result<(), String> {
+    let album = albums.get(&album_id).map_err(|e| e.to_string())?;
+    let list = profiles.list();
+    let profile = list
+        .profiles
+        .iter()
+        .find(|p| p.id == list.active_id)
+        .cloned()
+        .ok_or("no profile is chosen")?;
+    let path = album.path.clone();
+    let photos = tauri::async_runtime::spawn_blocking(move || scan::scan(&path))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
+    let chosen: Vec<_> = photos
+        .into_iter()
+        .filter(|p| photo_ids.contains(&p.id))
+        .collect();
+    if chosen.is_empty() {
+        return Err("none of those photos are in the album any more".into());
+    }
+    queue.enqueue(&app, &album, chosen, &profile);
+    Ok(())
+}
+
+/// Stops the photo being graded and clears the queue.
+#[tauri::command]
+fn cancel_grading(app: tauri::AppHandle, queue: State<'_, grade::Queue>) {
+    queue.cancel_all(&app);
+}
+
+/// Where the grading queue is now.
+#[tauri::command]
+fn grading_state(queue: State<'_, grade::Queue>) -> grade::Progress {
+    queue.snapshot()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -130,6 +176,7 @@ pub fn run() {
             let data = app.path().app_data_dir()?;
             app.manage(AlbumStore::open(data.join("albums.json")));
             app.manage(ProfileStore::open(data.join("profiles.json")));
+            app.manage(grade::Queue::default());
             #[cfg(desktop)]
             app.handle()
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
@@ -146,7 +193,10 @@ pub fn run() {
             list_profiles,
             save_profile,
             delete_profile,
-            set_active_profile
+            set_active_profile,
+            grade_photos,
+            cancel_grading,
+            grading_state
         ])
         .run(tauri::generate_context!())
         .expect("error while running Gradewell");
