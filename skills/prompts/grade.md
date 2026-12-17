@@ -6,7 +6,15 @@ You are grading one photo for Gradewell, a Mac app that grades folders of photos
 - Work folder (export every version here): `{{workdir}}`
 - The original files are elsewhere and must not be touched. Only edit the file above.
 
-## What to make
+## How to work
+
+Gradewell exists because a preset can't see the photo and you can. Never apply one fixed look to every photo. Every move must come from what you see in this one.
+
+1. **Look first.** Render the photo and work out what it is before you change anything: the type, the main subject, what the photo is for (a portrait to flatter someone, food to look appetizing, a product to show its true colour, a landscape for depth), the light, and what is wrong with it. Write that diagnosis down. Every change you make later must trace back to it.
+2. **Grade from the diagnosis.** Follow the skill's route for this type of photo. A LightCraft preset may be a starting point only when the diagnosis calls for that look, and you must then adjust it to the photo.
+3. **Check the result with your own eyes.** After each version, render it and compare it with the original. Go through the skill's Step 6 checklist: subject first, skin, food or product colour, true whites and blacks, clipping, halos, crushed shadows, and whether it looks duller or darker than the camera file.
+4. **Fix what fails, then check again.** If anything fails, change the settings that caused it, render and check again. Repeat up to three passes per version. Export a version only when it passes, or after the third pass with what is still wrong written down.
+
 
 Make these versions, each exported as a JPEG at full size (`longEdge: 0`, quality 92) into the work folder with exactly these file names:
 
@@ -29,6 +37,6 @@ Build them in this order, starting each from the shared base of the skill's Step
 
 After the last export, reply with only this JSON object and nothing else (no code fence):
 
-{"photoType": "<type and main subject, one line>", "versions": [{"name": "<natural|strong|adaptive>", "file": "<file name>", "summary": "<the look in one line>", "changes": ["<3 to 5 changes that mattered most>"]}], "notes": "<2 to 4 sentences for the photographer: what you saw, what you did, anything the tools could not do>"}
+{"photoType": "<type and main subject, one line>", "diagnosis": "<what you saw before editing: purpose, light, problems, in 2 to 3 sentences>", "versions": [{"name": "<natural|strong|adaptive>", "file": "<file name>", "summary": "<the look in one line>", "changes": ["<3 to 5 changes that mattered most>"], "review": "<what your check found and what you fixed, with the number of passes; or what is still wrong>"}], "notes": "<2 to 4 sentences for the photographer: what you saw, what you did, anything the tools could not do>"}
 
 If you cannot finish a version, leave it out of `versions` and say why in `notes`.
