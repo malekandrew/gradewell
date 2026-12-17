@@ -141,13 +141,13 @@ mod tests {
     #[test]
     fn add_list_remove_and_persist() {
         let d = tempdir("store");
-        let photos = d.join("Brooklyn Bridge");
+        let photos = d.join("City walk");
         std::fs::create_dir_all(&photos).unwrap();
         let file = d.join("data/albums.json");
 
         let store = AlbumStore::open(file.clone());
         let a = store.add(&photos).unwrap();
-        assert_eq!(a.name, "Brooklyn Bridge");
+        assert_eq!(a.name, "City walk");
         // Adding the same folder again returns the same album.
         assert_eq!(store.add(&photos).unwrap().id, a.id);
         assert_eq!(store.list().len(), 1);
