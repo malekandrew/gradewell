@@ -1,0 +1,25 @@
+{
+  "branches": ["main"],
+  "tagFormat": "v${version}",
+  "plugins": [
+    "@semantic-release/commit-analyzer",
+    "@semantic-release/release-notes-generator",
+    [
+      "@semantic-release/exec",
+      {
+        "prepareCmd": "node scripts/set-version.mjs ${nextRelease.version} && npm run tauri build -- --target universal-apple-darwin && node scripts/make-latest-json.mjs ${nextRelease.version}"
+      }
+    ],
+    [
+      "@semantic-release/github",
+      {
+        "assets": [
+          { "path": "src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg" },
+          { "path": "src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz" },
+          { "path": "src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig" },
+          { "path": "src-tauri/target/universal-apple-darwin/release/bundle/macos/latest.json" }
+        ]
+      }
+    ]
+  ]
+}

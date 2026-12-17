@@ -1,0 +1,64 @@
+/* Gradewell brand tokens: the Split Tone palette. */
+:root {
+  --ink: #14171c;
+  --graphite: #22262d;
+  --panel: #1a1e24;
+  --raised: #2b3038;
+  --line: #2f343c;
+  --paper: #f4f1ec;
+  --paper-dim: #c9cdd2;
+  --copper: #c8743f;
+  --steel: #4f7fa3;
+  --steel-text: #6e9cc0;
+  --fog: #8a9099;
+  --ok: #7fb08a;
+  --ok-bg: #23362a;
+  --warn: #e0b25c;
+  --warn-bg: #3a3122;
+  --bad: #e07a6a;
+  --bad-bg: #3a2522;
+
+  --font-ui: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Space Grotesk", "Inter", sans-serif;
+  --radius: 8px;
+
+  color-scheme: dark;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--paper);
+  background: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { user-select: none; -webkit-user-select: none; overflow: hidden; }
+button { font: inherit; cursor: pointer; color: inherit; }
+button:disabled { cursor: default; opacity: .5; }
+a { color: var(--steel-text); }
+a:hover { color: var(--paper); }
+:focus-visible { outline: 2px solid var(--steel); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -.01em; margin: 0; }
+code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; background: var(--raised); padding: 1px 5px; border-radius: 4px; }
+
+.btn { height: 36px; padding: 0 16px; border-radius: var(--radius); border: 1px solid var(--line); background: transparent; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+.btn:hover:not(:disabled) { background: var(--raised); }
+.btn-primary { background: var(--copper); border-color: var(--copper); color: var(--ink); font-weight: 600; }
+.btn-primary:hover:not(:disabled) { background: #d4824e; }
+
+.pill { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.pill-ready { background: var(--ok-bg); color: var(--ok); }
+.pill-warning { background: var(--warn-bg); color: var(--warn); }
+.pill-missing { background: var(--bad-bg); color: var(--bad); }
+.pill-optional, .pill-checking { background: var(--raised); color: var(--paper-dim); }
+
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.dot-ready { background: var(--ok); }
+.dot-warning { background: var(--warn); }
+.dot-missing { background: var(--bad); }
+.dot-optional, .dot-checking { background: var(--fog); }
+
+/* Space under the macOS traffic lights (overlay title bar). */
+.titlebar { height: 44px; flex: none; -webkit-app-region: drag; }
+
+.update-banner { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; background: var(--graphite); border: 1px solid var(--copper); font-size: 12px; }

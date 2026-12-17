@@ -1,0 +1,38 @@
+{
+  "name": "gradewell",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Grade whole folders of photos in LightCraft with Claude, from a native Mac app.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "tauri": "tauri",
+    "set-version": "node scripts/set-version.mjs",
+    "make-icons": "tauri icon assets/icon.svg"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@semantic-release/exec": "^8.0.0",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "semantic-release": "^26.0.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}
