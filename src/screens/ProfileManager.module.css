@@ -1,0 +1,29 @@
+.backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-start; justify-content: center; padding: 64px 24px 24px; overflow: auto; }
+.sheet { width: 820px; max-width: 100%; display: flex; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, .5); }
+.list { width: 230px; flex: none; padding: 16px 10px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+.heading { font-family: var(--font-ui); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fog); padding: 0 12px 8px; }
+.entry { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 12px; border-radius: 8px; border: 0; background: transparent; text-align: left; color: var(--paper-dim); }
+.entry:hover { background: var(--graphite); }
+.entryOn, .entryOn:hover { background: var(--raised); color: var(--paper); }
+.entryName { font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entrySub { font-size: 12px; color: var(--fog); }
+.add { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 0; background: transparent; color: var(--steel-text); }
+.editor { flex: 1; min-width: 0; padding: 22px 26px; display: flex; flex-direction: column; gap: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.fieldLabel { font-size: 12px; color: var(--fog); }
+.field input { height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--ink); color: var(--paper); font: inherit; font-size: 14px; user-select: text; -webkit-user-select: text; }
+.field input:focus { outline: 2px solid var(--steel); outline-offset: 0; border-color: transparent; }
+.group { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.groupLabel { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fog); padding: 0 0 4px; }
+.option { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.option input { position: absolute; opacity: 0; width: 20px; height: 20px; margin: 0; }
+.box { width: 20px; height: 20px; flex: none; border-radius: 5px; border: 1.5px solid var(--fog); color: var(--paper); display: flex; align-items: center; justify-content: center; }
+.option input:checked + .box { background: var(--steel); border-color: var(--steel); }
+.option input:focus-visible + .box { outline: 2px solid var(--steel); outline-offset: 2px; }
+.optionText { display: flex; flex-direction: column; gap: 3px; }
+.optionTitle { font-size: 14px; font-weight: 500; }
+.optionHint { font-size: 12px; color: var(--fog); line-height: 1.4; }
+.error { margin: 0; color: var(--bad); }
+.actions { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
+.spacer { flex: 1; }
+.delete { color: var(--bad); }

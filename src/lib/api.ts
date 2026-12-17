@@ -156,3 +156,24 @@ export async function setActiveProfile(id: string): Promise<void> {
   }
   return invoke("set_active_profile", { id });
 }
+
+/** Creates the profile (empty id) or updates it. Rejects with a readable reason. */
+export async function saveProfile(profile: Profile): Promise<Profile> {
+  if (!inApp) {
+    const saved = { ...profile, id: profile.id || profile.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") };
+    const i = previewProfiles.profiles.findIndex((p) => p.id === saved.id);
+    if (i >= 0) previewProfiles.profiles[i] = saved;
+    else previewProfiles.profiles.push(saved);
+    return saved;
+  }
+  return invoke<Profile>("save_profile", { profile });
+}
+
+export async function deleteProfile(id: string): Promise<ProfileList> {
+  if (!inApp) {
+    previewProfiles.profiles = previewProfiles.profiles.filter((p) => p.id !== id);
+    if (previewProfiles.activeId === id) previewProfiles.activeId = previewProfiles.profiles[0].id;
+    return structuredClone(previewProfiles);
+  }
+  return invoke<ProfileList>("delete_profile", { id });
+}
