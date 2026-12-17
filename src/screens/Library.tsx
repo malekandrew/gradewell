@@ -1,4 +1,6 @@
-import type { SetupReport } from "../lib/api";
+import { inApp, type SetupReport } from "../lib/api";
+import { useAlbums } from "../lib/useAlbums";
+import { AlbumView } from "./AlbumView";
 import type { UpdateState } from "../lib/updater";
 import { Logo } from "../components/Logo";
 import { UpdateBanner } from "../components/UpdateBanner";
@@ -16,6 +18,7 @@ interface Props {
 export function Library({ report, update, onInstallUpdate, onOpenSetup, version }: Props) {
   const claude = report?.checks.find((c) => c.id === "claude");
   const mcp = report?.checks.find((c) => c.id === "mcp");
+  const albums = useAlbums();
 
   return (
     <div className={styles.window}>
@@ -26,7 +29,29 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
         </div>
         <div className={styles.section}>
           <h2 className={styles.label}>Albums</h2>
-          <button type="button" className={styles.addAlbum} disabled title="Coming in the next milestone">
+          {albums.albums.map((a) => (
+            <button
+              type="button"
+              key={a.id}
+              className={`${styles.album} ${a.id === albums.current?.id ? styles.albumActive : ""}`}
+              aria-current={a.id === albums.current?.id ? "page" : undefined}
+              onClick={() => albums.open(a.id)}
+              title={a.path}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              </svg>
+              <span className={styles.albumName}>{a.name}</span>
+              {albums.counts[a.id] !== undefined && <span className={styles.count}>{albums.counts[a.id]}</span>}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={styles.addAlbum}
+            onClick={() => void albums.add()}
+            disabled={!inApp}
+            title={inApp ? "Choose a folder of photos" : "Available in the app"}
+          >
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M12 5v14M5 12h14" />
             </svg>
@@ -52,13 +77,25 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
 
       <main className={styles.main}>
         <div className="titlebar" data-tauri-drag-region />
-        <div className={styles.empty}>
-          <h1>No albums yet</h1>
-          <p>
-            An album is a folder of photos on your Mac. Gradewell reads it in place, nothing is imported, and keeps its work in a hidden
-            <code>.gradewell</code> folder beside your photos until you keep a version.
-          </p>
-        </div>
+        {albums.current ? (
+          <AlbumView
+            album={albums.current}
+            photos={albums.photos}
+            onRefresh={() => void albums.rescan(albums.current!.id)}
+            onRemove={() => void albums.remove(albums.current!.id)}
+          />
+        ) : (
+          <div className={styles.empty}>
+            <h1>No albums yet</h1>
+            <p>
+              An album is a folder of photos on your Mac. Gradewell reads it in place, nothing is imported, and keeps its work in a hidden
+              <code>.gradewell</code> folder beside your photos until you keep a version.
+            </p>
+            <button type="button" className="btn btn-primary" onClick={() => void albums.add()} disabled={!inApp}>
+              Add album…
+            </button>
+          </div>
+        )}
       </main>
     </div>
   );

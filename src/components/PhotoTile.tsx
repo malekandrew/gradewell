@@ -1,0 +1,80 @@
+import { memo, useEffect, useRef, useState } from "react";
+import { thumbnailUrl, type Photo } from "../lib/api";
+import { limiter } from "../lib/limit";
+import styles from "./PhotoTile.module.css";
+
+// Thumbnails are made in the Rust core; four at a time keeps the UI responsive.
+const queue = limiter(4);
+
+/** Stand-in tones for the browser preview, where there are no real thumbnails. */
+const PREVIEW_TONES = [
+  "linear-gradient(165deg,#3a4c5e,#7d8a92 45%,#c8956a)",
+  "linear-gradient(180deg,#1d2633,#334a63 50%,#d39a5c)",
+  "linear-gradient(140deg,#5d4a3a,#a8765a 50%,#e3c7a4)",
+  "linear-gradient(200deg,#2e3d4c,#57707f 55%,#b07a4e)",
+  "linear-gradient(120deg,#6b6f72,#a3a7a8 50%,#d6c9b4)",
+];
+
+interface Props {
+  photo: Photo;
+  index: number;
+  selected?: boolean;
+  onToggle?: (index: number, event: React.MouseEvent) => void;
+}
+
+export const PhotoTile = memo(function PhotoTile({ photo, index, selected = false, onToggle }: Props) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  // Load the thumbnail only once the tile scrolls near the viewport.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let cancelled = false;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        queue(() => (cancelled ? Promise.resolve(null) : thumbnailUrl(photo)))
+          .then((u) => !cancelled && setUrl(u))
+          .catch(() => !cancelled && setFailed(true));
+      },
+      { rootMargin: "400px" },
+    );
+    io.observe(el);
+    return () => {
+      cancelled = true;
+      io.disconnect();
+    };
+  }, [photo]);
+
+  return (
+    <div className={styles.tile} ref={ref}>
+      <button
+        type="button"
+        className={`${styles.frame} ${selected ? styles.selected : ""}`}
+        style={url ? undefined : { background: failed ? undefined : PREVIEW_TONES[index % PREVIEW_TONES.length] }}
+        aria-pressed={onToggle ? selected : undefined}
+        aria-label={`${photo.id}, ${photo.kind}`}
+        onClick={onToggle ? (e) => onToggle(index, e) : undefined}
+      >
+        {url && <img src={url} alt="" draggable={false} />}
+        {failed && <span className={styles.noPreview}>No preview</span>}
+        {onToggle && (
+          <span className={`${styles.check} ${selected ? styles.checkOn : ""}`} aria-hidden="true">
+            {selected && (
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            )}
+          </span>
+        )}
+      </button>
+      <div className={styles.caption}>
+        <span>{photo.id}</span>
+        <span className={styles.kind}>{photo.kind}</span>
+      </div>
+    </div>
+  );
+});

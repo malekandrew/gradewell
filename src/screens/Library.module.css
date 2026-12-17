@@ -1,9 +1,16 @@
 .window { height: 100%; display: flex; }
-.sidebar { width: 248px; flex: none; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 22px; padding: 0 12px 18px; }
+.sidebar { width: 248px; overflow-y: auto; flex: none; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 22px; padding: 0 12px 18px; }
 .brand { padding: 0 6px; margin-top: -8px; }
 .section { display: flex; flex-direction: column; gap: 2px; }
 .label { font-family: var(--font-ui); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fog); padding: 0 10px 6px; }
-.addAlbum { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 7px; border: 1px dashed var(--line); background: transparent; color: var(--steel-text); }
+.album { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 7px; border: 0; background: transparent; color: var(--paper-dim); text-align: left; }
+.album svg { color: var(--fog); flex: none; }
+.album:hover { background: var(--graphite); }
+.albumActive, .albumActive:hover { background: var(--raised); color: var(--paper); }
+.albumActive svg { color: var(--steel-text); }
+.albumName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count { font-size: 12px; color: var(--fog); }
+.addAlbum { margin-top: 6px;  display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 7px; border: 1px dashed var(--line); background: transparent; color: var(--steel-text); }
 .footer { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
 .status { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 10px; background: var(--graphite); border: 0; text-align: left; font-size: 12px; }
 .status:hover { background: var(--raised); }

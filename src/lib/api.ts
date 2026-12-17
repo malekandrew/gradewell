@@ -1,4 +1,4 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 
 export type CheckStatus = "ready" | "warning" | "missing" | "optional";
 
@@ -52,3 +52,65 @@ function previewReport(): Promise<SetupReport> {
     ),
   );
 }
+
+export interface Album {
+  id: string;
+  name: string;
+  path: string;
+  addedAt: number;
+}
+
+export interface Photo {
+  /** The shared file name without extension, such as IMG_4021. */
+  id: string;
+  raw: string | null;
+  image: string | null;
+  /** A short label for the files, such as "CR3 + JPG". */
+  kind: string;
+}
+
+export async function listAlbums(): Promise<Album[]> {
+  if (!inApp) return preview.albums;
+  return invoke<Album[]>("list_albums");
+}
+
+/** Opens the folder picker and adds the chosen folder. Returns null if cancelled. */
+export async function chooseAndAddAlbum(): Promise<Album | null> {
+  if (!inApp) return null;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const path = await open({ directory: true, multiple: false, title: "Choose a folder of photos" });
+  if (typeof path !== "string") return null;
+  return invoke<Album>("add_album", { path });
+}
+
+export async function removeAlbum(id: string): Promise<void> {
+  if (!inApp) return;
+  return invoke("remove_album", { id });
+}
+
+export async function scanAlbum(id: string): Promise<Photo[]> {
+  if (!inApp) return preview.photos(id);
+  return invoke<Photo[]>("scan_album", { id });
+}
+
+/** A URL for the photo's cached thumbnail, or null when there is none (or in a browser preview). */
+export async function thumbnailUrl(photo: Photo): Promise<string | null> {
+  const src = photo.image ?? photo.raw;
+  if (!inApp || !src) return null;
+  return convertFileSrc(await invoke<string>("thumbnail", { path: src }));
+}
+
+/** Sample albums for developing the UI in a browser. */
+const preview = {
+  albums: [
+    { id: "a1", name: "City walk", path: "~/Pictures/City walk", addedAt: 0 },
+    { id: "a2", name: "Night streets", path: "~/Pictures/Night streets", addedAt: 0 },
+  ] as Album[],
+  photos(id: string): Photo[] {
+    const n = id === "a1" ? 14 : 6;
+    return Array.from({ length: n }, (_, i) => {
+      const name = `IMG_${4012 + i * 3}`;
+      return { id: name, raw: `${name}.CR3`, image: i % 5 === 4 ? null : `${name}.JPG`, kind: i % 5 === 4 ? "CR3" : "CR3 + JPG" };
+    });
+  },
+};
