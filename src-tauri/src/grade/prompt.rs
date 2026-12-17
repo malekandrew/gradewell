@@ -1,0 +1,80 @@
+//! Builds the task Claude gets for one photo. The wording lives in the
+//! bundled skills (`skills/prompts/grade.md`), so it updates with the app;
+//! this module only fills in the photo, the work folder and the profile.
+
+use std::path::Path;
+
+use crate::profiles::Profile;
+
+/// The versions a profile asks for, in the order they are made.
+pub fn wanted_versions(profile: &Profile) -> Vec<&'static str> {
+    let v = &profile.versions;
+    [
+        (v.natural, "natural"),
+        (v.strong, "strong"),
+        (v.adaptive, "adaptive"),
+    ]
+    .into_iter()
+    .filter_map(|(on, name)| on.then_some(name))
+    .collect()
+}
+
+/// Fills `template` for one photo.
+pub fn build(template: &str, profile: &Profile, photo: &Path, workdir: &Path) -> String {
+    let versions = wanted_versions(profile)
+        .iter()
+        .map(|v| format!("- **{v}** → `{v}.jpg`"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let crop = if profile.crop {
+        "allowed. Crop and straighten where the photo clearly benefits, keeping the original aspect ratio unless another is clearly better."
+    } else {
+        "not allowed. Keep the full frame exactly as shot; do not call `crop`, and leave geometry and upright corrections off."
+    };
+    let masks = if profile.ai_masks {
+        "use AI sky and subject masks where they help. If the AI masking model is not installed, fall back to LightCraft's built-in masks and say so in the notes."
+    } else {
+        "use only LightCraft's built-in masks (linear, radial, luminance range). Do not use AI subject or sky masks."
+    };
+    template
+        .replace("{{photo}}", &photo.display().to_string())
+        .replace("{{workdir}}", &workdir.display().to_string())
+        .replace("{{versions}}", &versions)
+        .replace("{{crop}}", crop)
+        .replace("{{masks}}", masks)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::profiles::starter_profiles;
+
+    const TEMPLATE: &str = include_str!("../../../skills/prompts/grade.md");
+
+    #[test]
+    fn fills_every_placeholder() {
+        let full = starter_profiles().profiles[1].clone();
+        let out = build(
+            TEMPLATE,
+            &full,
+            Path::new("/p/.gradewell/IMG_1/source/IMG_1.CR3"),
+            Path::new("/p/.gradewell/IMG_1"),
+        );
+        assert!(!out.contains("{{"), "unfilled placeholder in:\n{out}");
+        assert!(out.contains("`/p/.gradewell/IMG_1/source/IMG_1.CR3`"));
+        assert!(out.contains("**natural** → `natural.jpg`"));
+        assert!(out.contains("**strong** → `strong.jpg`"));
+        assert!(out.contains("**adaptive** → `adaptive.jpg`"));
+        assert!(out.contains("Crop and straighten: allowed"));
+    }
+
+    #[test]
+    fn colour_only_profile() {
+        let colour = starter_profiles().profiles[0].clone();
+        assert_eq!(wanted_versions(&colour), ["natural"]);
+        let out = build(TEMPLATE, &colour, Path::new("/x.jpg"), Path::new("/w"));
+        assert!(!out.contains("strong.jpg"));
+        assert!(out.contains("Crop and straighten: not allowed"));
+        assert!(out.contains("Do not use AI subject or sky masks"));
+    }
+}
