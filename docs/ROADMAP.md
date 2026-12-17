@@ -10,6 +10,7 @@ Each milestone ships as its own pull request.
 | 4 | Grading engine | Per-photo `.gradewell/<photo>/` workspace, Claude CLI in headless mode with the LightCraft MCP and bundled skills, queue with progress and cancel | Done |
 | 5 | Review and Keep | Compare original and versions, Claude's notes, Keep with every option as a setting (replace, beside, export to folder; RAW handling), discard | Next |
 | 6 | Settings and polish | Settings window (Keep behaviour, model, concurrency, update checks), menus and shortcuts, error recovery, first-run tips | Planned |
+| 7 | Windows and Linux | Find LightCraft and the Claude CLI on each platform, Windows installer and Linux AppImage/deb from the same release, updater entries for each | Later |
 
 ## Maybe later
 
