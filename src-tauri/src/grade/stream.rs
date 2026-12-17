@@ -98,11 +98,13 @@ pub fn describe_tool(full_name: &str, input: &Value) -> String {
     }
 }
 
-#[derive(Deserialize, Debug, PartialEq)]
+#[derive(Deserialize, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Summary {
     #[serde(default)]
     pub photo_type: String,
+    #[serde(default)]
+    pub diagnosis: String,
     #[serde(default)]
     pub versions: Vec<Version>,
     #[serde(default)]
