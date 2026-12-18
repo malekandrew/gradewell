@@ -10,6 +10,7 @@ import { PhotoTile } from "../components/PhotoTile";
 import { ProfilePicker } from "../components/ProfilePicker";
 import type { ProfileList } from "../lib/api";
 import type { useGrading } from "../lib/useGrading";
+import { FirstRunTips } from "../components/FirstRunTips";
 import { GradingBar } from "../components/GradingBar";
 import styles from "./AlbumView.module.css";
 
@@ -406,6 +407,7 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
       {grading.progress?.running && <GradingBar progress={grading.progress} onCancel={() => void grading.cancel()} />}
 
       <div className={styles.body}>
+        {photos.kind === "ready" && photos.photos.length > 0 && <FirstRunTips />}
         {photos.kind === "loading" && <p className={styles.note}>Reading the folder…</p>}
         {photos.kind === "error" && (
           <div className={styles.note}>

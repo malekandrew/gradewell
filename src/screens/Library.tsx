@@ -12,6 +12,7 @@ import { usePicks } from "../lib/usePicks";
 import { useMarks } from "../lib/useMarks";
 import type { UpdateState } from "../lib/updater";
 import { Logo } from "../components/Logo";
+import { SHOW_TIPS } from "../components/FirstRunTips";
 import { UpdateBanner } from "../components/UpdateBanner";
 import styles from "./Library.module.css";
 
@@ -66,6 +67,8 @@ export function Library({ report, update, onInstallUpdate, onCheckUpdates, onOpe
           return window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" }));
         case "setup":
           return onOpenSetup();
+        case "tips":
+          return window.dispatchEvent(new Event(SHOW_TIPS));
       }
     }).then((f) => (gone ? f() : (stop = f)));
     return () => {

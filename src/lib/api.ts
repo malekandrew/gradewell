@@ -426,7 +426,7 @@ export async function onGrading(handler: (p: GradingProgress) => void): Promise<
 }
 
 /** Menu bar items the UI handles. */
-export type MenuItem = "settings" | "check-updates" | "add-album" | "refresh" | "keyboard" | "setup";
+export type MenuItem = "settings" | "check-updates" | "add-album" | "refresh" | "keyboard" | "setup" | "tips";
 
 /** Calls `handler` when a menu bar item for the UI is chosen. Returns a function that stops listening. */
 export async function onMenu(handler: (item: MenuItem) => void): Promise<() => void> {

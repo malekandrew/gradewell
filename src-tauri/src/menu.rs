@@ -11,13 +11,14 @@ pub const EVENT: &str = "menu";
 const REPO: &str = "https://github.com/malekandrew/Gradewell";
 
 /// Menu ids the UI handles.
-pub const UI_ITEMS: [&str; 6] = [
+pub const UI_ITEMS: [&str; 7] = [
     "settings",
     "check-updates",
     "add-album",
     "refresh",
     "keyboard",
     "setup",
+    "tips",
 ];
 
 pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
@@ -79,6 +80,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .bring_all_to_front()
         .build()?;
     let help = SubmenuBuilder::new(app, "Help")
+        .item(&item("tips", "Getting Started", None)?)
         .item(&item("setup", "Setup Check…", None)?)
         .separator()
         .item(&item("github", "Gradewell on GitHub", None)?)
