@@ -29,3 +29,4 @@
 .choice { display: flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 4px; }
 .choice input { accent-color: var(--steel); margin: 0; }
 .actions { display: flex; justify-content: flex-end; gap: 10px; }
+.barHint { color: var(--fog); font-size: 12px; }

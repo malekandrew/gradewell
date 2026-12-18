@@ -145,8 +145,12 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
           e.preventDefault();
           return open(cursor);
         case "g":
-        case "G":
-          return onMark(targets(), "grade");
+        case "G": {
+          const t = targets();
+          const ok = t.filter((id) => stages[id] === "toGrade");
+          if (ok.length < t.length) setNotice("Already graded photos aren't marked. Select them and use Grade again… to redo them.");
+          return ok.length > 0 && onMark(ok, "grade");
+        }
         case "x":
         case "X":
           return onMark(targets(), "reject");
@@ -166,7 +170,7 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", up);
     };
-  }, [selectAll, clear, paused, look, guide, applying, ids, cursor, cursorId, open, onMark, targets]);
+  }, [selectAll, clear, paused, look, guide, applying, ids, cursor, cursorId, open, onMark, targets, stages]);
 
   // Marks on photos still in the album.
   const toGradeMarked = all.filter((p) => marks[p.id] === "grade").map((p) => p.id);
@@ -204,9 +208,69 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
 
   const n = selection.selected.size;
   const toReview = all.filter((p) => stages[p.id] === "toReview");
+  const finished = all.filter((p) => stages[p.id] === "graded");
   const tickedPhotos = toReview.filter((p) => (picks[p.id]?.length ?? 0) > 0).length;
   // Review starts at the first selected photo still to review, or the first one.
   const reviewStart = toReview.find((p) => selection.selected.has(p.id)) ?? toReview[0];
+  // Grading only ever takes photos still to grade; graded ones need "Grade again".
+  const selectedToGrade = [...selection.selected].filter((id) => stages[id] === "toGrade");
+  const selectedGraded = [...selection.selected].filter((id) => stages[id] !== "toGrade");
+  const marked = toGradeMarked.length + toRejectMarked.length;
+
+  const gradeNow = (photoIds: string[]) => {
+    void grading.start(album.id, photoIds).catch((e) => setNotice(`Grading could not start: ${String(e)}`));
+    selection.clear();
+  };
+
+  const gradeAgain = async () => {
+    const message = `Grade ${plural(selectedGraded.length)} again? Their current versions are replaced; anything you already kept stays.`;
+    let ok = true;
+    if (inApp) {
+      const { ask } = await import("@tauri-apps/plugin-dialog");
+      ok = await ask(message, { title: "Grade again", kind: "warning", okLabel: "Grade again", cancelLabel: "Cancel" });
+    } else ok = window.confirm(message);
+    if (ok) gradeNow(selectedGraded);
+  };
+
+  /**
+   * The one main action, which follows where you are: marks waiting win,
+   * then each tab's own next step.
+   */
+  const primary: { label: string; title: string; run: () => void; disabled?: boolean } = (() => {
+    if (marked > 0) {
+      const parts = [toGradeMarked.length > 0 && `Grade ${toGradeMarked.length}`, toRejectMarked.length > 0 && `reject ${toRejectMarked.length}`].filter(Boolean).join(" · ");
+      return {
+        label: `${parts.charAt(0).toUpperCase()}${parts.slice(1)}…`,
+        title: "Do what you marked: grade the photos marked G and move the ones marked X out of the album",
+        run: () => setApplying(true),
+        disabled: toGradeMarked.length > 0 && !profiles,
+      };
+    }
+    if (tab === "toReview" || (tab !== "toGrade" && selectedToGrade.length === 0 && toReview.length > 0 && tab !== "graded")) {
+      if (tickedPhotos > 0)
+        return { label: `Keep ticked (${tickedPhotos})…`, title: "See everything you ticked and keep it all at once", run: onKeepTicked };
+      return {
+        label: toReview.length > 0 ? `Review ${toReview.length}` : "Review",
+        title: toReview.length > 0 ? "Compare versions and tick the ones to keep" : "Nothing waiting for review",
+        run: () => reviewStart && onReview(reviewStart.id),
+        disabled: !reviewStart,
+      };
+    }
+    if (tab === "graded") {
+      return {
+        label: finished.length > 0 ? `Look at ${finished.length} graded` : "Nothing graded yet",
+        title: "Look through the finished photos",
+        run: () => finished[0] && onReview((finished.find((p) => selection.selected.has(p.id)) ?? finished[0]).id),
+        disabled: finished.length === 0,
+      };
+    }
+    return {
+      label: selectedToGrade.length > 0 ? `Grade ${plural(selectedToGrade.length)}` : "Grade photos",
+      title: selectedToGrade.length > 0 ? "Grade the selected photos with the chosen profile" : "Select photos, or mark them with G, to grade",
+      run: () => gradeNow(selectedToGrade),
+      disabled: selectedToGrade.length === 0 || !profiles,
+    };
+  })();
 
   const confirmRemove = async () => {
     const message = `Remove “${album.name}” from Gradewell? The folder and its photos stay where they are.`;
@@ -247,32 +311,17 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
         >
           {selection.allSelected ? "Select none" : "Select all"}
         </button>
-        <button
-          type="button"
-          className="btn"
-          disabled={!reviewStart}
-          onClick={() => reviewStart && onReview(reviewStart.id)}
-          title={reviewStart ? "Compare versions and keep the ones you like" : "Nothing waiting for review"}
-        >
-          {toReview.length > 0 ? `Review ${toReview.length}` : "Review"}
-        </button>
-        {tickedPhotos > 0 && (
-          <button type="button" className="btn" onClick={onKeepTicked} title="See everything you ticked and keep it all at once">
-            Keep ticked ({tickedPhotos})
+        {selectedGraded.length > 0 && marked === 0 && (
+          <button type="button" className="btn" onClick={() => void gradeAgain()} title="Grade already graded photos again, replacing their versions">
+            Grade again…
           </button>
         )}
-        <ProfilePicker list={profiles} onChoose={onChooseProfile} onManage={onManageProfiles} />
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={n === 0 || !profiles}
-          title={n === 0 ? "Select photos to grade" : undefined}
-          onClick={() => {
-            void grading.start(album.id, [...selection.selected]).catch((e) => alert(String(e)));
-            selection.clear();
-          }}
-        >
-          {n === 0 ? "Grade photos" : `Grade ${n} ${n === 1 ? "photo" : "photos"}`}
+        {/* The profile only matters where something can be graded. */}
+        {(tab === "toGrade" || tab === "all" || marked > 0 || selectedGraded.length > 0) && (
+          <ProfilePicker list={profiles} onChoose={onChooseProfile} onManage={onManageProfiles} />
+        )}
+        <button type="button" className="btn btn-primary" disabled={primary.disabled} title={primary.title} onClick={primary.run}>
+          {primary.label}
         </button>
       </header>
 
@@ -303,11 +352,9 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
             {toRejectMarked.length > 0 && <strong className={styles.rejectText}>{toRejectMarked.length} to reject</strong>}
           </span>
           <span className={styles.spacer} />
+          <span className={styles.barHint}>The main button above does it all at once.</span>
           <button type="button" className="btn" onClick={() => onClearMarks([...toGradeMarked, ...toRejectMarked])}>
             Clear marks
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => setApplying(true)} disabled={toGradeMarked.length > 0 && !profiles}>
-            Apply…
           </button>
         </div>
       )}
@@ -368,7 +415,10 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
             setCursorId(ids[i]);
           }}
           marks={marks}
-          onMark={(id, mark) => onMark([id], mark)}
+          onMark={(id, mark) => {
+            if (mark === "grade" && stages[id] !== "toGrade") setNotice("Already graded photos aren't marked. Select them and use Grade again… to redo them.");
+            else onMark([id], mark);
+          }}
           onClose={() => setLook(null)}
         />
       )}
@@ -430,7 +480,7 @@ function ApplyMarks({
           onApply(mode);
         }}
       >
-        <h2 id="apply-title">Apply your marks</h2>
+        <h2 id="apply-title">Do what you marked</h2>
         {grade.length > 0 && (
           <section>
             <h3 className={styles.gradeText}>Grade {plural(grade.length)}</h3>
