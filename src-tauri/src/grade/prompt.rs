@@ -37,8 +37,17 @@ pub fn build(template: &str, profile: &Profile, photo: &Path, workdir: &Path) ->
     } else {
         "use only LightCraft's built-in masks (linear gradients, luminance and colour ranges, and radial masks only as described below). Do not use AI subject or sky masks."
     };
-    let grain_natural = "It stays clean, with no grain.";
-    let grain_look = "Finish it with a light, fine grain tuned to the look.";
+    let (grain_natural, grain_look) = if profile.grain {
+        (
+            "Finish it with a subtle, very fine grain that adds texture without changing the look.",
+            "Finish it with a light, fine grain tuned to the look.",
+        )
+    } else {
+        (
+            "It stays clean, with no grain.",
+            "Finish it with a light, fine grain tuned to the look.",
+        )
+    };
     template
         .replace("{{photo}}", &photo.display().to_string())
         .replace("{{workdir}}", &workdir.display().to_string())
@@ -71,6 +80,16 @@ mod tests {
         assert!(out.contains("**vivid** → `vivid.jpg`"));
         assert!(out.contains("**adaptive** → `adaptive.jpg`"));
         assert!(out.contains("Crop and straighten: allowed"));
+        assert!(out.contains("It stays clean, with no grain."));
+    }
+
+    #[test]
+    fn grain_on_every_version() {
+        let mut p = starter_profiles().profiles[1].clone();
+        p.grain = true;
+        let out = build(TEMPLATE, &p, Path::new("/x.CR3"), Path::new("/w"));
+        assert!(!out.contains("no grain"));
+        assert!(out.contains("subtle, very fine grain"));
     }
 
     #[test]

@@ -309,6 +309,8 @@ export interface Profile {
   versions: { natural: boolean; vivid: boolean; adaptive: boolean; bw: boolean };
   crop: boolean;
   aiMasks: boolean;
+  /** Add a subtle grain to every version, natural included. */
+  grain?: boolean;
 }
 
 export interface ProfileList {
@@ -321,14 +323,14 @@ export function describeProfile(p: Profile): string {
   const names = { natural: "natural", vivid: "vivid", adaptive: "adaptive", bw: "black and white" } as const;
   const v = (Object.keys(names) as (keyof typeof names)[]).filter((k) => p.versions[k]).map((k) => names[k]);
   const versions = v.map((k, i) => (i === 0 ? k[0].toUpperCase() + k.slice(1) : k)).join(" + ");
-  return `${versions} · ${p.crop ? "crop" : "no crop"}`;
+  return `${versions} · ${p.crop ? "crop" : "no crop"}${p.grain ? " · grain" : ""}`;
 }
 
 const previewProfiles: ProfileList = {
   activeId: "full-grade",
   profiles: [
-    { id: "colour-only", name: "Colour only", versions: { natural: true, vivid: false, adaptive: false, bw: false }, crop: false, aiMasks: false },
-    { id: "full-grade", name: "Full grade", versions: { natural: true, vivid: true, adaptive: true, bw: false }, crop: true, aiMasks: true },
+    { id: "colour-only", name: "Colour only", versions: { natural: true, vivid: false, adaptive: false, bw: false }, crop: false, aiMasks: false, grain: false },
+    { id: "full-grade", name: "Full grade", versions: { natural: true, vivid: true, adaptive: true, bw: false }, crop: true, aiMasks: true, grain: false },
   ],
 };
 
