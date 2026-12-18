@@ -267,7 +267,10 @@ fn grade_one(app: &AppHandle, queue: &Queue, task: &Task) -> (JobStatus, Option<
             let skills = skills_dir(app)?;
             let template = std::fs::read_to_string(skills.join("prompts/grade.md"))
                 .map_err(|e| format!("the bundled grading prompt is missing: {e}"))?;
-            let prompt = prompt::build(&template, &task.profile, &edit, &dir);
+            let looks =
+                std::fs::read_to_string(skills.join("prompts/looks.md")).unwrap_or_default();
+            let looks = prompt::looks_for(&looks, &task.photo.id);
+            let prompt = prompt::build(&template, &task.profile, &edit, &dir, &looks);
             let on_step = |step: &str| {
                 queue.state.lock().expect("queue lock").step = Some(step.to_string());
                 emit(app, progress(Some(step.to_string())));

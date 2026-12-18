@@ -136,6 +136,15 @@ grade is natural; vivid, adaptive and black and white start from its saved setti
 and add their look on top. Every version passes Claude's check (face crops against the
 original, whites, shadows, a 100% crop, visible masks) before export.
 
+Adaptive picks its look from the photo's own cues (colours, light, time of day,
+weather, mood) by matching them against the look families in
+`skills/prompts/looks.md`, each listed with the scenes it suits. Gradewell lists them in
+an order seeded by the photo id (`prompt::looks_for`), so no family gets the first slot
+every time; the version's summary names the family and the cues that chose it. Vivid
+keeps natural's skin hue, saturation and brightness and the subject's dark detail, and
+the measured check holds it closer (skin hue within 6°, saturation within 20% of
+natural).
+
 ### Gradewell's measurement (`grade/audit.rs`)
 
 After the run, Gradewell measures each export at 1024 px against the camera's own file
