@@ -40,6 +40,15 @@ My Album/
 
 Keeping a version applies the user's Keep setting; until then the originals are untouched.
 
+## Culling
+
+In the album, the arrow keys move an outline over the grid, Space opens a quick large
+look (arrows step through, Z zooms), G marks a photo to grade and X to reject. Marks are
+kept in local storage per album until applied. Apply confirms, then rejects (`reject.rs`:
+the RAW and JPEG go to the Trash via macOS's `trash` tool, or into a `Rejected` folder in
+the album, as `settings.json` says; the photo's work folder is removed) and queues the
+marked photos for grading. Nothing is deleted outright.
+
 ## Review and Keep (milestone 5)
 
 The review view shows one graded photo large, with its original and every version.

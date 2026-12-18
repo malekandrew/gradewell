@@ -62,6 +62,9 @@ and what its check found and fixed.
   per photo. Your originals are never edited.
 - **Profiles.** Choose which versions to make (natural, vivid, adaptive, black and white), whether
   cropping is allowed and whether AI masks are used, and save that as a profile.
+- **Cull first.** Step through a shoot with the arrow keys, press Space for a large
+  look, G to grade the keepers and X to reject repeats. Apply grades the marked photos
+  and moves the rejected ones to the Trash (or a Rejected folder).
 - **Review before you keep.** Look at each photo large and flip between the original and
   every version instantly with the number keys (1 is the original). Compare with a split
   divider, side by side at 100% zoom, or all versions at once, with Claude's notes on
