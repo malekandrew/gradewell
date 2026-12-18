@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { thumbnailUrl, type JobStatus, type Photo } from "../lib/api";
+import { thumbnailUrl, type JobStatus, type Photo, type Stage } from "../lib/api";
 import { limiter } from "../lib/limit";
 import styles from "./PhotoTile.module.css";
 
@@ -20,6 +20,8 @@ interface Props {
   index: number;
   selected?: boolean;
   onToggle?: (index: number, event: React.MouseEvent) => void;
+  /** Where the photo is in the album's workflow. */
+  stage?: Stage;
   /** How many versions are ticked to keep. */
   ticked?: number;
   /** Opens a graded photo in the review view (double-click or Enter). */
@@ -35,7 +37,7 @@ const PILL: Partial<Record<JobStatus, { label: string; className: string }>> = {
   failed: { label: "Failed", className: "pill-missing" },
 };
 
-export const PhotoTile = memo(function PhotoTile({ photo, index, selected = false, onToggle, onOpen, live, ticked = 0 }: Props) {
+export const PhotoTile = memo(function PhotoTile({ photo, index, selected = false, onToggle, onOpen, live, stage, ticked = 0 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -64,16 +66,18 @@ export const PhotoTile = memo(function PhotoTile({ photo, index, selected = fals
 
   const status = live?.status ?? photo.job?.status;
   const error = live?.error ?? photo.job?.error;
-  const kept = !live && status === "done" && (photo.job?.kept.length ?? 0) > 0;
-  const pill =
-    !live && status === "done" && ticked > 0
-      ? { label: `${ticked} ticked`, className: "pill-warning" }
-      : kept
-        ? { label: "Kept", className: "pill-ready" }
-        : status
-          ? PILL[status]
-          : undefined;
-  const canOpen = onOpen && status === "done" && (photo.job?.versions.length ?? 0) > 0;
+  const busy = status === "queued" || status === "running" || status === "failed";
+  const kept = (photo.job?.kept.length ?? 0) > 0;
+  const pill = busy
+    ? PILL[status!]
+    : stage === "toReview"
+      ? ticked > 0
+        ? { label: `${ticked} ticked`, className: "pill-warning" }
+        : { label: "To review", className: "pill-running" }
+      : stage === "graded"
+        ? { label: "Graded", className: "pill-ready" }
+        : undefined;
+  const canOpen = onOpen && !busy && (photo.job?.versions.length ?? 0) > 0;
 
   return (
     <div className={styles.tile} ref={ref}>

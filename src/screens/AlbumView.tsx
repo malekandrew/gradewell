@@ -1,7 +1,7 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Album } from "../lib/api";
 import { useSelection } from "../lib/useSelection";
-import { inApp } from "../lib/api";
+import { inApp, stageOf, type Stage } from "../lib/api";
 import type { PhotosState } from "../lib/useAlbums";
 import { PhotoTile } from "../components/PhotoTile";
 import { ProfilePicker } from "../components/ProfilePicker";
@@ -29,10 +29,42 @@ interface Props {
   paused: boolean;
 }
 
+const TAB = "gradewell.albumTab";
+type Tab = Stage | "all";
+const TABS: [Tab, string, string][] = [
+  ["toGrade", "To grade", "Photos not graded yet, or whose grading failed or was discarded"],
+  ["toReview", "To review", "Graded photos waiting for you to keep a version"],
+  ["graded", "Graded", "Photos with a version kept: the finished ones"],
+  ["all", "All", "Every photo in the folder"],
+];
+const EMPTY: Record<Tab, string> = {
+  toGrade: "Every photo here has been graded. New photos added to the folder show up here.",
+  toReview: "Nothing is waiting for review. Grade some photos and they will appear here.",
+  graded: "No finished photos yet. Keep a version in the review and the photo moves here.",
+  all: "",
+};
+
 /** One album: its header and a grid of its photos, read in place. */
 export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChooseProfile, onManageProfiles, grading, onReview, picks, onKeepTicked, paused }: Props) {
   const count = photos.kind === "ready" ? photos.photos.length : null;
-  const list = useMemo(() => (photos.kind === "ready" ? photos.photos : []), [photos]);
+  const all = useMemo(() => (photos.kind === "ready" ? photos.photos : []), [photos]);
+  const [tab, setTab] = useState<Tab>(() => (localStorage.getItem(`${TAB}.${album.id}`) as Tab) || "all");
+  useEffect(() => setTab((localStorage.getItem(`${TAB}.${album.id}`) as Tab) || "all"), [album.id]);
+  const chooseTab = (t: Tab) => {
+    localStorage.setItem(`${TAB}.${album.id}`, t);
+    setTab(t);
+  };
+  const stages = useMemo(() => {
+    const out: Record<string, Stage> = {};
+    for (const p of all) out[p.id] = stageOf(p, grading.statuses[`${album.id}/${p.id}`]?.status);
+    return out;
+  }, [all, grading.statuses, album.id]);
+  const counts = useMemo(() => {
+    const c = { all: all.length, toGrade: 0, toReview: 0, graded: 0 };
+    for (const p of all) c[stages[p.id]]++;
+    return c;
+  }, [all, stages]);
+  const list = useMemo(() => (tab === "all" ? all : all.filter((p) => stages[p.id] === tab)), [all, stages, tab]);
   const ids = useMemo(() => list.map((p) => p.id), [list]);
   const selection = useSelection(ids);
   const { clear, selectAll } = selection;
@@ -57,10 +89,10 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
   }, [selectAll, clear, paused]);
 
   const n = selection.selected.size;
-  const graded = list.filter((p) => p.job?.status === "done" && p.job.versions.length > 0);
-  // Review starts at the first selected graded photo, or the first graded one.
-  const tickedPhotos = graded.filter((p) => (picks[p.id]?.length ?? 0) > 0).length;
-  const reviewStart = graded.find((p) => selection.selected.has(p.id)) ?? graded[0];
+  const toReview = all.filter((p) => stages[p.id] === "toReview");
+  const tickedPhotos = toReview.filter((p) => (picks[p.id]?.length ?? 0) > 0).length;
+  // Review starts at the first selected photo still to review, or the first one.
+  const reviewStart = toReview.find((p) => selection.selected.has(p.id)) ?? toReview[0];
 
   const confirmRemove = async () => {
     const message = `Remove “${album.name}” from Gradewell? The folder and its photos stay where they are.`;
@@ -106,9 +138,9 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
           className="btn"
           disabled={!reviewStart}
           onClick={() => reviewStart && onReview(reviewStart.id)}
-          title={reviewStart ? "Compare versions and keep the ones you like" : "Grade photos first"}
+          title={reviewStart ? "Compare versions and keep the ones you like" : "Nothing waiting for review"}
         >
-          {graded.length > 0 ? `Review ${graded.length}` : "Review"}
+          {toReview.length > 0 ? `Review ${toReview.length}` : "Review"}
         </button>
         {tickedPhotos > 0 && (
           <button type="button" className="btn" onClick={onKeepTicked} title="See everything you ticked and keep it all at once">
@@ -130,6 +162,17 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
         </button>
       </header>
 
+      {all.length > 0 && (
+        <nav className={styles.tabs} aria-label="Show">
+          {TABS.map(([t, name, hint]) => (
+            <button key={t} type="button" aria-pressed={tab === t} className={styles.tab} onClick={() => chooseTab(t)} title={hint}>
+              {name}
+              <span className={styles.tabCount}>{counts[t]}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+
       {grading.progress?.running && <GradingBar progress={grading.progress} onCancel={() => void grading.cancel()} />}
 
       <div className={styles.body}>
@@ -143,9 +186,10 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
         {photos.kind === "ready" && photos.photos.length === 0 && (
           <p className={styles.note}>No photos in this folder. Gradewell looks for RAW, JPEG, HEIC, PNG and TIFF files at its top level.</p>
         )}
-        {photos.kind === "ready" && photos.photos.length > 0 && (
+        {photos.kind === "ready" && photos.photos.length > 0 && list.length === 0 && <p className={styles.note}>{EMPTY[tab]}</p>}
+        {photos.kind === "ready" && list.length > 0 && (
           <div className={styles.grid}>
-            {photos.photos.map((p, i) => (
+            {list.map((p, i) => (
               <PhotoTile
                 key={p.id}
                 photo={p}
@@ -153,7 +197,8 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
                 selected={selection.selected.has(p.id)}
                 live={grading.statuses[`${album.id}/${p.id}`]}
                 onToggle={(index, e) => selection.toggle(index, e.shiftKey)}
-                onOpen={() => onReview(p.id)}
+                onOpen={stages[p.id] === "toGrade" ? undefined : () => onReview(p.id)}
+                stage={stages[p.id]}
                 ticked={picks[p.id]?.length ?? 0}
               />
             ))}
