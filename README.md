@@ -41,11 +41,14 @@ Gradewell grades each photo by itself:
    highlights, halos and crushed shadows. It also checks whether the edit came out duller
    than the camera's file. When something fails, it fixes the settings and looks again,
    up to three times, before it exports.
-4. **It picks a creative look for each photo.** Besides a clean natural version, you can
-   ask for an adaptive version. Claude picks that treatment from what is in the
-   frame. It might choose black and white when the colours clash but the moment is
-   strong, low-key when the light is directional, or a warm grade when the scene already
-   glows. It writes down why.
+4. **It picks a creative look for each photo.** Besides a clean natural version and a
+   punchy vivid one, you can ask for an adaptive version: a colour "filter" chosen the
+   way a photographer picks a film stock, then tuned to the photo. A sunny autumn street
+   portrait might get a warm, faded matte film look with gold highlights and fine grain.
+   A rainy night street might get a cool cinematic grade. The look family and every
+   setting come from that photo, so you won't get the same filter every time. Claude
+   writes down which look it chose and why. Black and white is a separate version,
+   also tuned to each photo.
 
 For every photo you get the versions plus Claude's notes: what it saw, what it changed,
 and what its check found and fixed.
@@ -57,7 +60,7 @@ and what its check found and fixed.
 - **Nothing is imported.** An album is just a folder. Gradewell reads the photos where
   they are and keeps its work in a hidden `.gradewell` folder beside them, one subfolder
   per photo. Your originals are never edited.
-- **Profiles.** Choose which versions to make (natural, strong, adaptive), whether
+- **Profiles.** Choose which versions to make (natural, vivid, adaptive, black and white), whether
   cropping is allowed and whether AI masks are used, and save that as a profile.
 - **You decide what Keep does.** Replace the original, save beside it, or export
   elsewhere: every option is a setting.

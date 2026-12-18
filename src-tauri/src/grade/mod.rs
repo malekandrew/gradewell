@@ -403,7 +403,7 @@ mod tests {
         let full = starter_profiles().profiles[1].clone();
         let summary = stream::parse_summary(
             r#"{"versions":[{"name":"adaptive","file":"adaptive-bw.jpg","summary":"Black and white"},
-                            {"name":"strong","file":"strong.jpg"}]}"#,
+                            {"name":"vivid","file":"vivid.jpg"}]}"#,
         );
         let v = collect_versions(&dir, &full, summary.as_ref());
         let names: Vec<_> = v

@@ -31,8 +31,9 @@ My Album/
       source/           # copies of the RAW and JPEG that Claude edits
       job.json          # profile used, status, versions, timings
       natural.jpg       # one export per version the profile asks for
-      strong.jpg
+      vivid.jpg
       adaptive.jpg
+      bw.jpg
       notes.md          # Claude's notes and the main changes
       log.jsonl         # the raw Claude CLI stream, for troubleshooting
 ```
@@ -47,7 +48,7 @@ diagnosis, then renders every version, checks it against the original and fixes 
 fails, up to three passes, before exporting. The diagnosis decides what the photo needs
 (punch, warmth, contrast, drama) and what it must keep: a portrait protects skin and face
 detail, a landscape works on land and sky colour, a dramatic scene keeps its drama, and
-the strong version pushes in the direction that suits the photo, not a fixed recipe. The task in `skills/prompts/grade.md`
+the vivid version pushes in the direction that suits the photo, not a fixed recipe. The task in `skills/prompts/grade.md`
 spells this loop out, and `job.json` / `notes.md` keep the diagnosis and each check.
 
 Each photo is one headless Claude CLI run on the user's subscription:
