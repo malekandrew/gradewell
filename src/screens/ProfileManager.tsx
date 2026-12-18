@@ -139,7 +139,7 @@ export function ProfileManager({ list, onChange, onClose }: Props) {
               checked={draft.versions.adaptive}
               onChange={(v) => setVersion("adaptive", v)}
               title="Adaptive"
-              hint="An extra colour version Claude picks for each photo, based on what it shows."
+              hint="A creative colour filter picked and tuned for each photo, like choosing a film stock."
             />
             <Option
               checked={draft.versions.bw}
