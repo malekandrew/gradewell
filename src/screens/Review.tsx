@@ -14,6 +14,7 @@ import {
 } from "../lib/api";
 import { prefetch, useImages } from "../lib/useImages";
 import { FIT, Viewer, type Layer, type View } from "../components/Viewer";
+import { KeyboardGuide } from "../components/KeyboardGuide";
 import styles from "./Review.module.css";
 
 type Mode = "single" | "split" | "side" | "grid";
@@ -21,6 +22,7 @@ type Backdrop = "dark" | "grey" | "light";
 
 const ORIGINAL = "original";
 const PREFS = "gradewell.review";
+const GUIDE_SEEN = "gradewell.keyboardGuideSeen";
 
 interface Prefs {
   mode: Mode;
@@ -85,7 +87,11 @@ export function Review({ album, photos, startId, picks, onTogglePick, onFinish, 
   const [split, setSplit] = useState(0.5);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);
-  const [help, setHelp] = useState(false);
+  // The keyboard guide opens by itself the first time, so the shortcuts are found.
+  const [help, setHelp] = useState(() => !localStorage.getItem(GUIDE_SEEN));
+  useEffect(() => {
+    if (help) localStorage.setItem(GUIDE_SEEN, "1");
+  }, [help]);
 
   const keys = useMemo(() => [ORIGINAL, ...versions.map((v) => v.name)], [versions]);
   const current = keys.includes(shown) ? shown : (keys[1] ?? ORIGINAL);
@@ -474,6 +480,13 @@ export function Review({ album, photos, startId, picks, onTogglePick, onFinish, 
         <button type="button" className={`btn ${styles.discard}`} onClick={() => void doDiscard()} disabled={busy} title="Throw away this photo's versions (⌘⌫)">
           Discard
         </button>
+        <button type="button" className={`btn ${styles.kbdButton}`} onClick={() => setHelp(true)} title="Keyboard shortcuts (?)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="2.5" y="6" width="19" height="12" rx="2" />
+            <path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M6.5 14h.01M17.5 14h.01M9 14h6" />
+          </svg>
+          Keyboard
+        </button>
         <div className={styles.strip} role="group" aria-label="Versions">
           {keys.map((k, i) => (
             <div key={k} className={`${styles.chip} ${k === current ? styles.chipOn : ""}`}>
@@ -500,7 +513,7 @@ export function Review({ album, photos, startId, picks, onTogglePick, onFinish, 
         </div>
       </footer>
 
-      {help && <Shortcuts onClose={() => setHelp(false)} />}
+      {help && <KeyboardGuide onClose={() => setHelp(false)} />}
     </div>
   );
 }
@@ -573,43 +586,6 @@ function SplitHandle({ at, onChange }: { at: number; onChange: (n: number) => vo
       }}
     >
       <span className={styles.splitGrip} aria-hidden="true" />
-    </div>
-  );
-}
-
-const SHORTCUTS: [string, string][] = [
-  ["1 – 5", "Show a version, numbered as in the strip below"],
-  ["↑ ↓", "Previous or next version"],
-  ["Space or K", "Tick or untick the version on show to keep"],
-  ["← →", "Previous or next photo"],
-  ["Z or click", "Zoom to 100% and back to fit"],
-  ["Drag, scroll", "Move around a zoomed photo"],
-  ["S", "Split view with a divider"],
-  ["C", "Side by side, zoomed together"],
-  ["G", "All versions at once"],
-  ["Enter", "Review everything ticked and keep it all"],
-  ["⌘ ⌫", "Discard this photo's versions"],
-  ["I", "Show or hide Claude's notes"],
-  ["B", "Dark, grey or light background"],
-  ["Esc", "Zoom out, leave a layout, then back to the album"],
-];
-
-function Shortcuts({ onClose }: { onClose: () => void }) {
-  return (
-    <div className={styles.helpBackdrop} onMouseDown={onClose}>
-      <div className={styles.help} role="dialog" aria-label="Keyboard shortcuts">
-        <h2>Keyboard shortcuts</h2>
-        <dl>
-          {SHORTCUTS.map(([k, v]) => (
-            <div key={k}>
-              <dt>
-                <kbd>{k}</kbd>
-              </dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
     </div>
   );
 }
