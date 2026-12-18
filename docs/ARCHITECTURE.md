@@ -164,6 +164,22 @@ has its diagnosis and saved settings. The exports are measured again, and `job.j
 keeps an `audit` with what was fixed and what is still flagged (Claude may keep a
 finding it chose on purpose and say why in the version's review).
 
+## Settings, menus and recovery (milestone 6)
+
+- `settings.json` holds `grading` (`model`: `default`, `opus` or `sonnet`, passed to the
+  CLI as `--model`; `fixPass`: send measured problems back to Claude), `keep`, `reject`
+  and `updates` (`checkOnStart`). Missing fields take their defaults, so older files
+  load. The Settings window (⌘, or the sidebar button) saves on every change.
+- `menu.rs` builds the Mac menu bar. Items the web UI handles (Settings, Check for
+  Updates, Add Album, Refresh, Keyboard Shortcuts, Getting Started, Setup Check) reach it
+  as a `menu` event; the GitHub links open in the browser from Rust.
+- `scan_album` marks photos whose `job.json` says queued or grading, but that the queue
+  doesn't hold, as failed ("Grading stopped when Gradewell closed"). The album view
+  shows failed photos in a strip with Try again, plus Open setup check when the error
+  is a sign-in or missing-tool problem.
+- First-run tips show once per install in the album view (`gradewell.tipsSeen`);
+  Help › Getting Started shows them again.
+
 ## Skills and updates
 
 The grading instructions live in `skills/` and are bundled into the app as resources.

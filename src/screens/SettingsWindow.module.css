@@ -1,0 +1,15 @@
+.window { position: relative; width: 760px; max-width: 100%; min-height: 520px; display: flex; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 24px 64px rgba(0, 0, 0, .5); overflow: hidden; }
+.nav { width: 180px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 22px 12px; background: var(--ink); border-right: 1px solid var(--line); }
+.nav h2 { font-size: 18px; padding: 0 10px 14px; }
+.nav button { height: 34px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--paper-dim); text-align: left; }
+.nav button:hover { background: var(--graphite); }
+.nav .navOn, .nav .navOn:hover { background: var(--raised); color: var(--paper); }
+.body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 22px; padding: 26px 28px 28px; overflow-y: auto; max-height: calc(100vh - 120px); }
+.note { margin: 0; font-size: 12px; color: var(--fog); line-height: 1.5; }
+.about { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.about p { margin: 0; }
+.about span { color: var(--fog); }
+.updateState { font-size: 13px; color: var(--fog); }
+.buttons { display: flex; gap: 10px; margin-top: 8px; }
+.close { position: absolute; top: 12px; right: 14px; width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; color: var(--fog); font-size: 20px; line-height: 1; }
+.close:hover { background: var(--graphite); color: var(--paper); }

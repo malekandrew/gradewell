@@ -22,6 +22,13 @@ use crate::profiles::Profile;
 use crate::scan::Photo;
 use workspace::{Job, JobStatus, Version};
 
+/// The note on a photo whose grading was cut off by Gradewell closing.
+pub const INTERRUPTED: &str = "Grading stopped when Gradewell closed. Grade it again to finish.";
+
+fn interrupted(status: JobStatus, in_queue: bool) -> bool {
+    matches!(status, JobStatus::Queued | JobStatus::Running) && !in_queue
+}
+
 /// The longest one photo may take before it is stopped.
 const PHOTO_LIMIT: Duration = Duration::from_secs(30 * 60);
 /// The longest the fix pass after Gradewell's check may take.
@@ -135,6 +142,35 @@ impl Queue {
         }
         st.total = st.done + usize::from(st.current.is_some());
         self.cancel.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether this photo is being graded now or waiting in the queue.
+    fn holds(&self, album_id: &str, photo_id: &str) -> bool {
+        let st = self.state.lock().expect("queue lock");
+        st.current
+            .as_ref()
+            .is_some_and(|(a, p)| a == album_id && p == photo_id)
+            || st
+                .pending
+                .iter()
+                .any(|t| t.album.id == album_id && t.photo.id == photo_id)
+    }
+
+    /// Photos whose job.json says queued or grading, but that the queue
+    /// doesn't hold, were cut off when Gradewell closed or crashed. They are
+    /// marked failed, with a note, so they can simply be graded again.
+    pub fn recover_interrupted(&self, album: &Album, photos: &mut [Photo]) {
+        for photo in photos {
+            let Some(job) = photo.job.as_mut() else {
+                continue;
+            };
+            if interrupted(job.status, self.holds(&album.id, &photo.id)) {
+                job.status = JobStatus::Failed;
+                job.error = Some(INTERRUPTED.into());
+                job.finished_at.get_or_insert_with(workspace::now);
+                let _ = workspace::write_job(&workspace::photo_dir(&album.path, &photo.id), job);
+            }
+        }
     }
 
     /// The queue's state now, for a window that opens mid-batch.
@@ -263,7 +299,8 @@ fn grade_one(app: &AppHandle, queue: &Queue, task: &Task) -> (JobStatus, Option<
             let _ = workspace::write_job(&dir, &job);
             emit(app, progress(Some("Starting Claude".into())));
 
-            let tools = find_tools(app)?;
+            let grading = app.state::<crate::settings::SettingsStore>().get().grading;
+            let tools = find_tools(app, &grading)?;
             let skills = skills_dir(app)?;
             let template = std::fs::read_to_string(skills.join("prompts/grade.md"))
                 .map_err(|e| format!("the bundled grading prompt is missing: {e}"))?;
@@ -310,7 +347,9 @@ fn grade_one(app: &AppHandle, queue: &Queue, task: &Task) -> (JobStatus, Option<
                     note: Some("Gradewell could not read the original to measure against.".into()),
                     ..Default::default()
                 },
-                Some(first) if first.iter().all(|(_, _, f)| f.is_empty()) => to_audit(first, None),
+                Some(first) if !grading.fix_pass || first.iter().all(|(_, _, f)| f.is_empty()) => {
+                    to_audit(first, None)
+                }
                 Some(first) => match (
                     &outcome.session_id,
                     std::fs::read_to_string(skills.join("prompts/fix.md")),
@@ -578,7 +617,10 @@ fn skills_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| format!("the bundled skills are missing: {e}"))
 }
 
-fn find_tools(app: &AppHandle) -> Result<runner::Tools, String> {
+fn find_tools(
+    app: &AppHandle,
+    grading: &crate::settings::GradingSettings,
+) -> Result<runner::Tools, String> {
     let claude =
         crate::tools::find_claude().ok_or("the Claude CLI was not found; run the setup check")?;
     let lightcraft = crate::tools::find_lightcraft_app()
@@ -588,6 +630,7 @@ fn find_tools(app: &AppHandle) -> Result<runner::Tools, String> {
         lightcraft_cli: crate::tools::lightcraft_cli(&lightcraft),
         skill_file: skills_dir(app)?.join("photo-color-grading/SKILL.md"),
         env: vec![("PATH".into(), crate::tools::login_shell_path())],
+        model: grading.model.cli_name().map(String::from),
     })
 }
 
@@ -595,6 +638,15 @@ fn find_tools(app: &AppHandle) -> Result<runner::Tools, String> {
 mod tests {
     use super::*;
     use crate::profiles::starter_profiles;
+
+    #[test]
+    fn grades_cut_off_by_closing_are_failed() {
+        assert!(interrupted(JobStatus::Running, false));
+        assert!(interrupted(JobStatus::Queued, false));
+        assert!(!interrupted(JobStatus::Running, true));
+        assert!(!interrupted(JobStatus::Done, false));
+        assert!(!interrupted(JobStatus::Failed, false));
+    }
 
     #[test]
     fn fix_pass_reply_replaces_only_the_versions_it_describes() {

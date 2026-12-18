@@ -225,13 +225,27 @@ export interface KeepSettings {
 
 export type RejectMode = "trash" | "folder";
 
+export type Model = "default" | "opus" | "sonnet";
+
 export interface Settings {
+  grading: {
+    /** The Claude model that grades; "default" leaves it to the Claude CLI. */
+    model: Model;
+    /** Send problems Gradewell measures back to Claude for one fix pass. */
+    fixPass: boolean;
+  };
   keep: KeepSettings;
   /** Where rejected photos go when culling: the Trash, or a Rejected folder in the album. */
   reject: { mode: RejectMode };
+  updates: { checkOnStart: boolean };
 }
 
-let previewSettings: Settings = { keep: { mode: "beside", folder: null, moveRaw: false, removeWork: false }, reject: { mode: "trash" } };
+let previewSettings: Settings = {
+  grading: { model: "default", fixPass: true },
+  keep: { mode: "beside", folder: null, moveRaw: false, removeWork: false },
+  reject: { mode: "trash" },
+  updates: { checkOnStart: true },
+};
 
 export async function getSettings(): Promise<Settings> {
   if (!inApp) return structuredClone(previewSettings);
@@ -312,7 +326,7 @@ const preview = {
     return Array.from({ length: n }, (_, i) => {
       const name = `IMG_${4012 + i * 3}`;
       const image = i % 5 === 4 ? null : `${name}.JPG`;
-      return { id: name, raw: `${name}.CR3`, image, kind: image ? "CR3 + JPG" : "CR3", job: i < 4 ? previewJob(name, i) : null };
+      return { id: name, raw: `${name}.CR3`, image, kind: image ? "CR3 + JPG" : "CR3", job: i < 4 ? previewJob(name, i) : i === 6 ? previewFailed(name) : null };
     }).filter((p) => !previewRejected.has(`${id}/${p.id}`));
   },
 };
@@ -411,6 +425,16 @@ export async function onGrading(handler: (p: GradingProgress) => void): Promise<
   return listen<GradingProgress>("grading", (e) => handler(e.payload));
 }
 
+/** Menu bar items the UI handles. */
+export type MenuItem = "settings" | "check-updates" | "add-album" | "refresh" | "keyboard" | "setup" | "tips";
+
+/** Calls `handler` when a menu bar item for the UI is chosen. Returns a function that stops listening. */
+export async function onMenu(handler: (item: MenuItem) => void): Promise<() => void> {
+  if (!inApp) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<MenuItem>("menu", (e) => handler(e.payload));
+}
+
 // A simulated grading run for the browser preview.
 const previewListeners = new Set<(p: GradingProgress) => void>();
 let previewCancelled = false;
@@ -460,6 +484,10 @@ function previewJob(photoId: string, i: number): Job {
     kept: i === 2 ? [{ version: "natural", path: `${photoId}-natural.jpg`, replaced: false, at: 0 }] : [],
     workRemoved: false,
   };
+}
+
+function previewFailed(photoId: string): Job {
+  return { photoId, status: "failed", versions: [], photoType: "", diagnosis: "", notes: "", error: "Grading stopped when Gradewell closed. Grade it again to finish.", kept: [], workRemoved: false };
 }
 
 /** Each version's look, as a canvas filter, for the browser preview's stand-in images. */

@@ -5,6 +5,7 @@ import {
   imageUrl,
   keepVersions,
   originalPath,
+  getSettings,
   saveSettings,
   sortVersions,
   stageOf,
@@ -126,7 +127,7 @@ export function KeepSummary({ album, photos, picks, onSetPicks, onClearPicks, se
     setRunning(true);
     setError(null);
     try {
-      const saved = await saveSettings({ ...(settings ?? { keep, reject: { mode: "trash" } }), keep });
+      const saved = await saveSettings({ ...(settings ?? (await getSettings())), keep });
       onSettings(saved);
     } catch (e) {
       setError(String(e));
