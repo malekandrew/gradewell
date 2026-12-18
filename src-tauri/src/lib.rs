@@ -87,14 +87,23 @@ fn remove_album(store: State<'_, AlbumStore>, id: String) -> Result<(), String> 
     store.remove(&id).map_err(|e| e.to_string())
 }
 
-/// Lists an album's photos, read in place from its folder.
+/// Lists an album's photos, read in place from its folder. Grades cut off
+/// by Gradewell closing are marked failed on the way.
 #[tauri::command]
-async fn scan_album(store: State<'_, AlbumStore>, id: String) -> Result<Vec<scan::Photo>, String> {
+async fn scan_album(
+    app: tauri::AppHandle,
+    store: State<'_, AlbumStore>,
+    id: String,
+) -> Result<Vec<scan::Photo>, String> {
     let album = store.get(&id).map_err(|e| e.to_string())?;
-    tauri::async_runtime::spawn_blocking(move || scan::scan(&album.path))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut photos = scan::scan(&album.path).map_err(|e| e.to_string())?;
+        app.state::<grade::Queue>()
+            .recover_interrupted(&album, &mut photos);
+        Ok(photos)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Returns the path of a cached image of a photo file inside an album:
