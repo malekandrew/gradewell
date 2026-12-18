@@ -5,7 +5,7 @@
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::Stdio;
-use std::sync::mpsc;
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -237,7 +237,7 @@ fn check_mcp(cli: &Path) -> Check {
     };
     let scratch = std::env::temp_dir().join("gradewell-mcp-check");
     let _ = std::fs::create_dir_all(&scratch);
-    match probe_mcp(cli, &scratch, Duration::from_secs(20)) {
+    match probe_mcp(cli, &scratch, MCP_LIMIT) {
         Ok(n) => base(
             Status::Ready,
             format!("Connected, {n} tools available"),
@@ -246,22 +246,38 @@ fn check_mcp(cli: &Path) -> Check {
         Err(e) => base(
             Status::Missing,
             format!("LightCraft's MCP server did not answer: {e}"),
-            Some("Open LightCraft once, then run the check again."),
+            Some("Open LightCraft once, then run the check again. If it still fails, update LightCraft."),
         ),
     }
 }
 
+/// LightCraft may load its models on first start, so give it time.
+const MCP_LIMIT: Duration = Duration::from_secs(60);
+
 /// Starts `lightcraft-cli mcp <folder>`, performs the MCP handshake over
-/// stdio and returns how many tools the server offers.
+/// stdio and returns how many tools the server offers. On failure the error
+/// says whether the server stopped or stayed silent, with its last stderr line.
 pub fn probe_mcp(cli: &Path, folder: &Path, limit: Duration) -> Result<usize, String> {
     let mut child = tools::command(cli)
         .arg("mcp")
         .arg(folder)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("could not start it ({e})"))?;
+
+    let stderr_tail = Arc::new(Mutex::new(String::new()));
+    if let Some(stderr) = child.stderr.take() {
+        let tail = Arc::clone(&stderr_tail);
+        std::thread::spawn(move || {
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                if !line.trim().is_empty() {
+                    *tail.lock().expect("stderr lock") = line.trim().to_string();
+                }
+            }
+        });
+    }
 
     let mut stdin = child.stdin.take().ok_or("no stdin")?;
     let stdout = child.stdout.take().ok_or("no stdout")?;
@@ -284,9 +300,12 @@ pub fn probe_mcp(cli: &Path, folder: &Path, limit: Duration) -> Result<usize, St
         let deadline = std::time::Instant::now() + limit;
         loop {
             let left = deadline.saturating_duration_since(std::time::Instant::now());
-            let msg = rx
-                .recv_timeout(left)
-                .map_err(|_| "no answer in time".to_string())?;
+            let msg = rx.recv_timeout(left).map_err(|e| match e {
+                mpsc::RecvTimeoutError::Timeout => {
+                    format!("no answer within {} seconds", limit.as_secs())
+                }
+                mpsc::RecvTimeoutError::Disconnected => "it stopped".to_string(),
+            })?;
             if msg.get("id").and_then(Value::as_i64) == Some(id) {
                 if let Some(err) = msg.get("error") {
                     return Err(err.to_string());
@@ -322,9 +341,24 @@ pub fn probe_mcp(cli: &Path, folder: &Path, limit: Duration) -> Result<usize, St
             .unwrap_or(0))
     })();
 
+    let stopped = matches!(child.try_wait(), Ok(Some(_)));
     let _ = child.kill();
-    let _ = child.wait();
-    result
+    let exit = child.wait().ok();
+    result.map_err(|e: String| {
+        // Give the stderr reader a moment to catch the last line.
+        std::thread::sleep(Duration::from_millis(100));
+        let mut msg = e;
+        if stopped || msg == "it stopped" {
+            if let Some(code) = exit.and_then(|s| s.code()) {
+                msg = format!("it stopped (exit code {code})");
+            }
+        }
+        let tail = stderr_tail.lock().expect("stderr lock").clone();
+        if !tail.is_empty() {
+            msg = format!("{msg}: {tail}");
+        }
+        msg
+    })
 }
 
 fn check_sam() -> Check {
@@ -355,6 +389,46 @@ pub fn bundled_skills_version(app: &tauri::AppHandle) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    fn fake_server(name: &str, script: &str) -> std::path::PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("gradewell-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("lightcraft-cli");
+        std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn probe_counts_tools() {
+        let cli = fake_server(
+            "mcp-ok",
+            r#"read l; echo '{"jsonrpc":"2.0","id":1,"result":{}}'; read l; read l; echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[{},{},{}]}}'; sleep 1"#,
+        );
+        assert_eq!(
+            probe_mcp(&cli, &std::env::temp_dir(), Duration::from_secs(5)),
+            Ok(3)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn probe_reports_a_crash_with_its_error() {
+        let cli = fake_server("mcp-crash", "echo 'error: catalog is locked' >&2; exit 3");
+        let err = probe_mcp(&cli, &std::env::temp_dir(), Duration::from_secs(5)).unwrap_err();
+        assert_eq!(err, "it stopped (exit code 3): error: catalog is locked");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn probe_reports_silence() {
+        let cli = fake_server("mcp-silent", "sleep 5");
+        let err = probe_mcp(&cli, &std::env::temp_dir(), Duration::from_secs(1)).unwrap_err();
+        assert_eq!(err, "no answer within 1 seconds");
+    }
 
     #[test]
     fn subscription_login_is_ready() {
