@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { thumbnailUrl, type JobStatus, type Photo, type Stage } from "../lib/api";
+import type { Mark } from "../lib/useMarks";
 import { limiter } from "../lib/limit";
 import styles from "./PhotoTile.module.css";
 
@@ -20,6 +21,10 @@ interface Props {
   index: number;
   selected?: boolean;
   onToggle?: (index: number, event: React.MouseEvent) => void;
+  /** A culling mark: to grade or to reject. */
+  mark?: Mark;
+  /** The keyboard outline is on this photo. */
+  cursor?: boolean;
   /** Where the photo is in the album's workflow. */
   stage?: Stage;
   /** How many versions are ticked to keep. */
@@ -37,7 +42,7 @@ const PILL: Partial<Record<JobStatus, { label: string; className: string }>> = {
   failed: { label: "Failed", className: "pill-missing" },
 };
 
-export const PhotoTile = memo(function PhotoTile({ photo, index, selected = false, onToggle, onOpen, live, stage, ticked = 0 }: Props) {
+export const PhotoTile = memo(function PhotoTile({ photo, index, selected = false, onToggle, onOpen, live, stage, ticked = 0, mark, cursor = false }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -77,32 +82,23 @@ export const PhotoTile = memo(function PhotoTile({ photo, index, selected = fals
       : stage === "graded"
         ? { label: "Graded", className: "pill-ready" }
         : undefined;
-  const canOpen = onOpen && !busy && (photo.job?.versions.length ?? 0) > 0;
+  const canOpen = onOpen && !busy;
 
   return (
     <div className={styles.tile} ref={ref}>
       <button
         type="button"
-        className={`${styles.frame} ${selected ? styles.selected : ""}`}
+        className={`${styles.frame} ${selected ? styles.selected : ""} ${cursor ? styles.cursor : ""} ${mark === "reject" ? styles.rejected : ""}`}
         style={url ? undefined : { background: failed ? undefined : PREVIEW_TONES[index % PREVIEW_TONES.length] }}
         aria-pressed={onToggle ? selected : undefined}
         aria-label={`${photo.id}, ${photo.kind}`}
         onClick={onToggle ? (e) => onToggle(index, e) : undefined}
         onDoubleClick={canOpen ? onOpen : undefined}
-        onKeyDown={
-          canOpen
-            ? (e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  onOpen();
-                }
-              }
-            : undefined
-        }
-        title={canOpen ? "Double-click to review" : undefined}
+        title={canOpen ? (stage === "toGrade" ? "Double-click to look closer" : "Double-click to review") : undefined}
       >
         {url && <img src={url} alt="" draggable={false} />}
         {failed && <span className={styles.noPreview}>No preview</span>}
+        {mark && <span className={`${styles.mark} ${mark === "grade" ? styles.markGrade : styles.markReject}`}>{mark === "grade" ? "To grade" : "To reject"}</span>}
         {pill && (
           <span className={`pill ${pill.className} ${styles.status}`} title={status === "failed" && error ? error : kept ? `Kept: ${photo.job!.kept.map((k) => k.version).join(", ")}` : undefined}>
             {pill.label}

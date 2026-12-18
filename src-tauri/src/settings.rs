@@ -34,10 +34,28 @@ pub struct KeepSettings {
     pub remove_work: bool,
 }
 
+/// Where rejected photos go when culling an album.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum RejectMode {
+    /// The macOS Trash, so they can be put back.
+    #[default]
+    Trash,
+    /// A `Rejected` folder inside the album.
+    Folder,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RejectSettings {
+    pub mode: RejectMode,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub keep: KeepSettings,
+    pub reject: RejectSettings,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -126,5 +144,6 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"keep":{"mode":"folder"}}"#).unwrap();
         assert_eq!(s.keep.mode, KeepMode::Folder);
         assert!(!s.keep.remove_work);
+        assert_eq!(s.reject.mode, RejectMode::Trash);
     }
 }

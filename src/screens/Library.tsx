@@ -8,6 +8,7 @@ import { AlbumView } from "./AlbumView";
 import { Review } from "./Review";
 import { KeepSummary } from "./KeepSummary";
 import { usePicks } from "../lib/usePicks";
+import { useMarks } from "../lib/useMarks";
 import type { UpdateState } from "../lib/updater";
 import { Logo } from "../components/Logo";
 import { UpdateBanner } from "../components/UpdateBanner";
@@ -32,6 +33,7 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
   const [settings, setSettings] = useState<Settings | null>(null);
   const [summary, setSummary] = useState(false);
   const picks = usePicks();
+  const marks = useMarks();
 
   useEffect(() => {
     void getSettings().then(setSettings).catch(() => setSettings(null));
@@ -113,6 +115,11 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
             onReview={setReviewing}
             picks={albumPicks}
             onKeepTicked={() => setSummary(true)}
+            marks={(currentId && marks.marks[currentId]) || {}}
+            onMark={(ids, mark) => marks.toggle(albums.current!.id, ids, mark)}
+            onClearMarks={(ids) => marks.clear(albums.current!.id, ids)}
+            settings={settings}
+            onSettings={setSettings}
             paused={reviewing !== null || managing || summary}
           />
         ) : (

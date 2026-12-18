@@ -1,10 +1,11 @@
 import { useState } from "react";
 import styles from "./KeyboardGuide.module.css";
 
-type Group = "view" | "compare" | "keep" | "move";
+type Group = "view" | "compare" | "keep" | "reject" | "move";
+type KeyMap = Record<string, { label: string; text: string; group: Group }>;
 
 /** What each key does in the review, by the key's id on the drawing below. */
-const KEYS: Record<string, { label: string; text: string; group: Group }> = {
+const REVIEW_KEYS: KeyMap = {
   esc: { label: "Back", text: "Zoom out, leave a layout, then back to the album", group: "move" },
   "1": { label: "Original", text: "Show the original", group: "view" },
   "2": { label: "Natural", text: "Show the second version in the strip (usually Natural)", group: "view" },
@@ -28,10 +29,43 @@ const KEYS: Record<string, { label: string; text: string; group: Group }> = {
   down: { label: "Version", text: "Next version", group: "view" },
 };
 
+/** What each key does in the album grid. */
+const ALBUM_KEYS: KeyMap = {
+  esc: { label: "Clear", text: "Clear the selection, or close the quick look", group: "move" },
+  "?": { label: "Help", text: "Show or hide this keyboard guide", group: "move" },
+  space: { label: "Quick look", text: "Look at the photo large; Space again to close", group: "view" },
+  z: { label: "Zoom", text: "In the quick look: zoom to 100% and back", group: "view" },
+  return: { label: "Open", text: "Review a graded photo, or quick look at the rest", group: "view" },
+  g: { label: "Grade", text: "Mark to grade (the selected photos, or the one with the outline)", group: "keep" },
+  x: { label: "Reject", text: "Mark to reject: it goes to the Trash when you apply", group: "reject" },
+  u: { label: "Unmark", text: "Clear the mark", group: "keep" },
+  a: { label: "⌘ All", text: "With ⌘: select every photo in the tab", group: "move" },
+  left: { label: "Prev", text: "Previous photo", group: "move" },
+  right: { label: "Next", text: "Next photo", group: "move" },
+  up: { label: "Up", text: "Photo above", group: "move" },
+  down: { label: "Down", text: "Photo below", group: "move" },
+};
+
+const GUIDES = {
+  review: {
+    keys: REVIEW_KEYS,
+    title: "Review with the keyboard",
+    intro: "Step through photos with the arrows, flip versions with the numbers, tick with Space, and press Return to keep.",
+    groups: { view: "Look", compare: "Compare", keep: "Keep", reject: "Reject", move: "Move around" },
+  },
+  album: {
+    keys: ALBUM_KEYS,
+    title: "Go through a shoot with the keyboard",
+    intro: "Move with the arrows, press Space to look closer, G to grade the keepers and X to reject repeats. Apply does it all at once.",
+    groups: { view: "Look", compare: "Compare", keep: "Grade", reject: "Reject", move: "Move around" },
+  },
+} as const;
+
 const GROUPS: [Group, string][] = [
   ["view", "Look"],
   ["compare", "Compare"],
   ["keep", "Keep"],
+  ["reject", "Reject"],
   ["move", "Move around"],
 ];
 
@@ -46,7 +80,9 @@ const ROWS: Key[][] = [
 ];
 
 /** The review's shortcuts drawn on a keyboard, with the keys that do something lit up. */
-export function KeyboardGuide({ onClose }: { onClose: () => void }) {
+export function KeyboardGuide({ onClose, screen = "review" }: { onClose: () => void; screen?: keyof typeof GUIDES }) {
+  const guide = GUIDES[screen];
+  const KEYS: KeyMap = guide.keys;
   const [hover, setHover] = useState<string | null>(null);
   const info = hover ? KEYS[hover] : null;
 
@@ -72,8 +108,8 @@ export function KeyboardGuide({ onClose }: { onClose: () => void }) {
     <div className={styles.backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <section className={styles.panel} role="dialog" aria-modal="true" aria-labelledby="kbd-title">
         <header className={styles.head}>
-          <h2 id="kbd-title">Review with the keyboard</h2>
-          <p>Step through photos with the arrows, flip versions with the numbers, tick with Space, and press Return to keep.</p>
+          <h2 id="kbd-title">{guide.title}</h2>
+          <p>{guide.intro}</p>
           <button type="button" className={styles.close} onClick={onClose} aria-label="Close">
             ×
           </button>
@@ -103,7 +139,7 @@ export function KeyboardGuide({ onClose }: { onClose: () => void }) {
         </p>
 
         <div className={styles.legend}>
-          {GROUPS.map(([g, name]) => (
+          {GROUPS.filter(([g]) => Object.values(KEYS).some((k) => k.group === g)).map(([g]) => [g, guide.groups[g]] as const).map(([g, name]) => (
             <div key={g} className={styles.group}>
               <h3>
                 <span className={`${styles.dot} ${styles[g]}`} aria-hidden="true" />
