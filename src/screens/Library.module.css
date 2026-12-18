@@ -15,7 +15,10 @@
 .status { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 10px; background: var(--graphite); border: 0; text-align: left; font-size: 12px; }
 .status:hover { background: var(--raised); }
 .statusRow { display: flex; align-items: center; gap: 8px; }
+.footerRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .version { font-size: 11px; color: var(--fog); padding: 0 4px; }
+.settingsButton { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--fog); font-size: 12px; }
+.settingsButton:hover { background: var(--graphite); color: var(--paper); }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 40px; text-align: center; }
 .empty h1 { font-size: 24px; }

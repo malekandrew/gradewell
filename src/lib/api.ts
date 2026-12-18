@@ -225,13 +225,27 @@ export interface KeepSettings {
 
 export type RejectMode = "trash" | "folder";
 
+export type Model = "default" | "opus" | "sonnet";
+
 export interface Settings {
+  grading: {
+    /** The Claude model that grades; "default" leaves it to the Claude CLI. */
+    model: Model;
+    /** Send problems Gradewell measures back to Claude for one fix pass. */
+    fixPass: boolean;
+  };
   keep: KeepSettings;
   /** Where rejected photos go when culling: the Trash, or a Rejected folder in the album. */
   reject: { mode: RejectMode };
+  updates: { checkOnStart: boolean };
 }
 
-let previewSettings: Settings = { keep: { mode: "beside", folder: null, moveRaw: false, removeWork: false }, reject: { mode: "trash" } };
+let previewSettings: Settings = {
+  grading: { model: "default", fixPass: true },
+  keep: { mode: "beside", folder: null, moveRaw: false, removeWork: false },
+  reject: { mode: "trash" },
+  updates: { checkOnStart: true },
+};
 
 export async function getSettings(): Promise<Settings> {
   if (!inApp) return structuredClone(previewSettings);

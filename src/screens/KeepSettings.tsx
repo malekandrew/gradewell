@@ -1,12 +1,5 @@
-import { useEffect, useState } from "react";
-import { chooseFolder, saveSettings, type KeepMode, type KeepSettings as Keep, type Settings } from "../lib/api";
+import { chooseFolder, type KeepMode, type KeepSettings as Keep } from "../lib/api";
 import styles from "./KeepSettings.module.css";
-
-interface Props {
-  settings: Settings;
-  onSaved: (s: Settings) => void;
-  onClose: () => void;
-}
 
 const MODES: { mode: KeepMode; title: string; hint: string }[] = [
   {
@@ -26,69 +19,7 @@ const MODES: { mode: KeepMode; title: string; hint: string }[] = [
   },
 ];
 
-/** What Keep does with the versions you pick. */
-export function KeepSettings({ settings, onSaved, onClose }: Props) {
-  const [keep, setKeep] = useState(settings.keep);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      onClose();
-    };
-    window.addEventListener("keydown", esc, true);
-    return () => window.removeEventListener("keydown", esc, true);
-  }, [onClose]);
-
-  const save = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      onSaved(await saveSettings({ ...settings, keep }));
-      onClose();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className={styles.backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="keep-title"
-        className={styles.sheet}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
-        }}
-      >
-        <h2 id="keep-title">When you keep a version</h2>
-        <KeepOptions keep={keep} onChange={setKeep} />
-
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
-        <div className={styles.actions}>
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>
-            Save
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
-
-/** The Keep choices, shared by the settings dialog and the keep summary. */
+/** The Keep choices, shared by Settings and the keep summary. */
 export function KeepOptions({ keep, onChange }: { keep: Keep; onChange: (k: Keep) => void }) {
   const setKeep = (f: (k: Keep) => Keep) => onChange(f(keep));
   const pickFolder = async () => {

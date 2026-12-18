@@ -4,6 +4,7 @@ import { useProfiles } from "../lib/useProfiles";
 import { useCallback, useEffect, useState } from "react";
 import { useGrading } from "../lib/useGrading";
 import { ProfileManager } from "./ProfileManager";
+import { SettingsWindow } from "./SettingsWindow";
 import { AlbumView } from "./AlbumView";
 import { Review } from "./Review";
 import { KeepSummary } from "./KeepSummary";
@@ -18,12 +19,14 @@ interface Props {
   report: SetupReport | null;
   update: UpdateState;
   onInstallUpdate: () => void;
+  onCheckUpdates: () => void;
   onOpenSetup: () => void;
   version: string;
+  skillsVersion: string | null;
 }
 
 /** The main window: albums in the sidebar, the selected album's photos on the right. */
-export function Library({ report, update, onInstallUpdate, onOpenSetup, version }: Props) {
+export function Library({ report, update, onInstallUpdate, onCheckUpdates, onOpenSetup, version, skillsVersion }: Props) {
   const claude = report?.checks.find((c) => c.id === "claude");
   const mcp = report?.checks.find((c) => c.id === "mcp");
   const albums = useAlbums();
@@ -32,11 +35,24 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [summary, setSummary] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const picks = usePicks();
   const marks = useMarks();
 
   useEffect(() => {
     void getSettings().then(setSettings).catch(() => setSettings(null));
+  }, []);
+
+  // ⌘, opens Settings, as in every Mac app.
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (e.metaKey && e.key === ",") {
+        e.preventDefault();
+        setSettingsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
   }, []);
   const { current, rescan } = albums;
   const currentId = current?.id;
@@ -96,7 +112,16 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
               {mcp?.status === "ready" ? "LightCraft MCP connected" : "LightCraft MCP not connected"}
             </span>
           </button>
-          <span className={styles.version}>Version {version}</span>
+          <div className={styles.footerRow}>
+            <span className={styles.version}>Version {version}</span>
+            <button type="button" className={styles.settingsButton} onClick={() => setSettingsOpen(true)} title="Settings (⌘,)">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+              </svg>
+              Settings
+            </button>
+          </div>
         </div>
       </nav>
 
@@ -120,7 +145,7 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
             onClearMarks={(ids) => marks.clear(albums.current!.id, ids)}
             settings={settings}
             onSettings={setSettings}
-            paused={reviewing !== null || managing || summary}
+            paused={reviewing !== null || managing || summary || settingsOpen}
           />
         ) : (
           <div className={styles.empty}>
@@ -170,6 +195,22 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
             setSummary(false);
             setReviewing(null);
           }}
+        />
+      )}
+      {settingsOpen && settings && (
+        <SettingsWindow
+          settings={settings}
+          onSaved={setSettings}
+          update={update}
+          onCheckUpdates={onCheckUpdates}
+          onInstallUpdate={onInstallUpdate}
+          onOpenSetup={() => {
+            setSettingsOpen(false);
+            onOpenSetup();
+          }}
+          version={version}
+          skillsVersion={skillsVersion}
+          onClose={() => setSettingsOpen(false)}
         />
       )}
       {managing && profiles.list && (
