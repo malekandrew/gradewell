@@ -87,6 +87,9 @@ pub fn now() -> u64 {
         .unwrap_or(0)
 }
 
+/// The subfolder of a photo's work folder that holds the copies Claude edits.
+pub const SOURCE: &str = "source";
+
 /// The work folder for one photo.
 pub fn photo_dir(album: &Path, photo_id: &str) -> PathBuf {
     album.join(DIR).join(sanitize(photo_id))
@@ -112,7 +115,7 @@ fn sanitize(id: &str) -> String {
 /// is one) and the folder.
 pub fn prepare(album: &Path, photo: &Photo) -> std::io::Result<(PathBuf, PathBuf)> {
     let dir = photo_dir(album, &photo.id);
-    let source = dir.join("source");
+    let source = dir.join(SOURCE);
     std::fs::create_dir_all(&source)?;
     let mut edit = None;
     for original in [&photo.raw, &photo.image].into_iter().flatten() {

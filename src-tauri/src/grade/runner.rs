@@ -46,12 +46,15 @@ pub enum RunError {
 /// so Claude can only use LightCraft, and only LightCraft is allowed to run
 /// without a prompt.
 pub fn claude_args(tools: &Tools, prompt: &str, workdir: &Path) -> Vec<String> {
+    // LightCraft imports the photos in the folder it is started on and exits
+    // if there are none, so point it at the photo's copies, not the work folder.
+    let library = workdir.join(crate::grade::workspace::SOURCE);
     let mcp = json!({
         "mcpServers": {
             "lightcraft": {
                 "type": "stdio",
                 "command": tools.lightcraft_cli,
-                "args": ["mcp", workdir],
+                "args": ["mcp", library],
             }
         }
     });
@@ -255,6 +258,10 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"{summary}
             assert!(args.lines().any(|l| l == a), "missing {a} in {args}");
         }
         assert!(args.contains("\"args\":[\"mcp\","));
+        assert!(
+            args.contains("/source\"]"),
+            "LightCraft must open the source copies: {args}"
+        );
         std::fs::remove_dir_all(&bin).unwrap();
         std::fs::remove_dir_all(&work).unwrap();
     }
