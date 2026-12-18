@@ -44,7 +44,10 @@ Keeping a version applies the user's Keep setting; until then the originals are 
 The core requirement: Gradewell never applies one fixed look to every photo. Claude
 diagnoses each photo (type, subject, purpose, light, problems), grades from that
 diagnosis, then renders every version, checks it against the original and fixes what
-fails, up to three passes, before exporting. The task in `skills/prompts/grade.md`
+fails, up to three passes, before exporting. The diagnosis decides what the photo needs
+(punch, warmth, contrast, drama) and what it must keep: a portrait protects skin and face
+detail, a landscape works on land and sky colour, a dramatic scene keeps its drama, and
+the strong version pushes in the direction that suits the photo, not a fixed recipe. The task in `skills/prompts/grade.md`
 spells this loop out, and `job.json` / `notes.md` keep the diagnosis and each check.
 
 Each photo is one headless Claude CLI run on the user's subscription:
