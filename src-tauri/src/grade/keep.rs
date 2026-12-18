@@ -155,7 +155,7 @@ fn is_jpeg(p: &Path) -> bool {
 }
 
 /// `path`, or `name 2.ext`, `name 3.ext`… if it is taken.
-fn unique(path: &Path) -> PathBuf {
+pub(crate) fn unique(path: &Path) -> PathBuf {
     if !path.exists() {
         return path.to_path_buf();
     }

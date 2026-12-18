@@ -6,6 +6,7 @@ mod albums;
 mod grade;
 mod hash;
 mod profiles;
+mod reject;
 mod scan;
 mod settings;
 mod setup;
@@ -243,6 +244,46 @@ async fn discard_grading(
         .map_err(|e| e.to_string())
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Rejected {
+    photo_id: String,
+    error: Option<String>,
+}
+
+/// Culling: moves the photos' files to the Trash or the Rejected folder,
+/// as the setting says. Returns how each photo went.
+#[tauri::command]
+async fn reject_photos(
+    albums: State<'_, AlbumStore>,
+    settings: State<'_, SettingsStore>,
+    album_id: String,
+    photo_ids: Vec<String>,
+) -> Result<Vec<Rejected>, String> {
+    let album = albums.get(&album_id).map_err(|e| e.to_string())?;
+    let mode = settings.get().reject.mode;
+    tauri::async_runtime::spawn_blocking(move || {
+        let photos = scan::scan(&album.path).map_err(|e| e.to_string())?;
+        Ok(photo_ids
+            .into_iter()
+            .map(|id| {
+                let error = match photos.iter().find(|p| p.id == id) {
+                    Some(photo) => reject::reject(&album.path, photo, mode)
+                        .err()
+                        .map(|e| e.to_string()),
+                    None => Some("that photo is no longer in the album".into()),
+                };
+                Rejected {
+                    photo_id: id,
+                    error,
+                }
+            })
+            .collect())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Stops the photo being graded and clears the queue.
 #[tauri::command]
 fn cancel_grading(app: tauri::AppHandle, queue: State<'_, grade::Queue>) {
@@ -293,6 +334,7 @@ pub fn run() {
             grade_photos,
             keep_versions,
             discard_grading,
+            reject_photos,
             cancel_grading,
             grading_state
         ])
