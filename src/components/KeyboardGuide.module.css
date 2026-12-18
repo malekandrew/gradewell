@@ -11,13 +11,15 @@
 .key { height: 52px; min-width: 0; border-radius: 7px; background: #1d2128; border: 1px solid #2a2f37; box-shadow: 0 2px 0 #0a0c10; display: flex; flex-direction: column; justify-content: space-between; padding: 6px 7px; color: #59606b; font-size: 12px; cursor: default; }
 .glyph { font-weight: 500; }
 .label { font-size: 10px; font-weight: 600; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.view, .compare, .keep, .move { color: var(--paper); }
+.view, .compare, .keep, .reject, .move { color: var(--paper); }
 .key.view { background: #3a2a1f; border-color: var(--copper); }
 .key.view .label { color: #f0b48c; }
 .key.compare { background: #1e3140; border-color: var(--steel); }
 .key.compare .label { color: #a9cbe6; }
 .key.keep { background: #22382a; border-color: var(--ok); }
 .key.keep .label { color: #b4dcbd; }
+.key.reject { background: #3a2522; border-color: var(--bad); }
+.key.reject .label { color: #f0aca0; }
 .key.move { background: #2f3239; border-color: var(--fog); }
 .key.move .label { color: var(--paper-dim); }
 .hot { transform: translateY(1px); box-shadow: 0 1px 0 #0a0c10, 0 0 0 2px rgba(244, 241, 236, .35); }
@@ -35,6 +37,7 @@
 .dot.view { background: #3a2a1f; border-color: var(--copper); }
 .dot.compare { background: #1e3140; border-color: var(--steel); }
 .dot.keep { background: #22382a; border-color: var(--ok); }
+.dot.reject { background: #3a2522; border-color: var(--bad); }
 .dot.move { background: #2f3239; border-color: var(--fog); }
 .group dl { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .group dl div { display: flex; gap: 8px; align-items: baseline; font-size: 12px; }
