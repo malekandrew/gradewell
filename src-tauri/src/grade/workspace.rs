@@ -6,7 +6,7 @@
 //!   job.json        status, profile used, versions made, timings
 //!   source/         clones of the original files that LightCraft edits
 //!   natural.jpg     one file per version
-//!   strong.jpg
+//!   vivid.jpg
 //!   adaptive.jpg
 //!   notes.md        Claude's notes
 //!   log.jsonl       the raw Claude run, for troubleshooting
@@ -37,7 +37,7 @@ pub enum JobStatus {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Version {
-    /// natural, strong or adaptive.
+    /// natural, vivid, adaptive or bw.
     pub name: String,
     /// File name inside the photo's work folder.
     pub file: String,

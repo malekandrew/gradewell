@@ -57,7 +57,7 @@ and what its check found and fixed.
 - **Nothing is imported.** An album is just a folder. Gradewell reads the photos where
   they are and keeps its work in a hidden `.gradewell` folder beside them, one subfolder
   per photo. Your originals are never edited.
-- **Profiles.** Choose which versions to make (natural, strong, adaptive), whether
+- **Profiles.** Choose which versions to make (natural, vivid, adaptive, black and white), whether
   cropping is allowed and whether AI masks are used, and save that as a profile.
 - **You decide what Keep does.** Replace the original, save beside it, or export
   elsewhere: every option is a setting.

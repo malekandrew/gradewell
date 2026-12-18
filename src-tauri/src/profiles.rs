@@ -12,8 +12,10 @@ use serde::{Deserialize, Serialize};
 pub struct Versions {
     /// Balanced and true to the scene.
     pub natural: bool,
-    /// A bolder grade, pushed the way the photo wants.
-    pub strong: bool,
+    /// Punchy, contrasty and deep, pushed the way the photo wants.
+    /// Called "strong" before 1.4; old profiles still load.
+    #[serde(alias = "strong")]
+    pub vivid: bool,
     /// An extra colour version Claude chooses for each photo.
     pub adaptive: bool,
     /// A black and white conversion tuned to the photo.
@@ -67,7 +69,7 @@ pub fn starter_profiles() -> ProfileList {
                 name: "Colour only".into(),
                 versions: Versions {
                     natural: true,
-                    strong: false,
+                    vivid: false,
                     adaptive: false,
                     bw: false,
                 },
@@ -79,7 +81,7 @@ pub fn starter_profiles() -> ProfileList {
                 name: "Full grade".into(),
                 versions: Versions {
                     natural: true,
-                    strong: true,
+                    vivid: true,
                     adaptive: true,
                     bw: false,
                 },
@@ -128,7 +130,7 @@ impl ProfileStore {
             return Err(ProfileError::EmptyName);
         }
         let v = &profile.versions;
-        if !(v.natural || v.strong || v.adaptive || v.bw) {
+        if !(v.natural || v.vivid || v.adaptive || v.bw) {
             return Err(ProfileError::NoVersions);
         }
         let mut state = self.state.lock().expect("profile lock");
@@ -232,7 +234,7 @@ mod tests {
             name: name.into(),
             versions: Versions {
                 natural: true,
-                strong: false,
+                vivid: false,
                 adaptive: true,
                 bw: false,
             },
@@ -284,7 +286,7 @@ mod tests {
         let mut none = draft("Nothing");
         none.versions = Versions {
             natural: false,
-            strong: false,
+            vivid: false,
             adaptive: false,
             bw: false,
         };
@@ -292,7 +294,7 @@ mod tests {
         let mut mono = draft("Mono");
         mono.versions = Versions {
             natural: false,
-            strong: false,
+            vivid: false,
             adaptive: false,
             bw: true,
         };

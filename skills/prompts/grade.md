@@ -27,7 +27,7 @@ Make these versions, each exported as a JPEG at full size (`longEdge: 0`, qualit
 What each version means:
 
 - **natural**: the skill's natural version. Finished, balanced, true to the scene and its mood, no stylized look. A dramatic scene stays dramatic and a soft one stays soft.
-- **strong**: a bolder take on the natural grade, pushed in the direction your diagnosis says this photo wants. That might be more punch and depth for a flat landscape, more warmth for golden light, deeper shadows for a dramatic scene, or richer colour for a vivid street. It is not a fixed recipe of extra contrast and saturation. Still flattering and believable, never a filter. It must keep the skill's rules for skin, face detail, food and product colour.
+- **vivid**: a punchy, contrasty, deeper take on the natural grade, pushed in the direction your diagnosis says this photo wants. That might be more punch and depth for a flat landscape, more warmth for golden light, deeper shadows for a dramatic scene, or richer colour for a vivid street. It is not a fixed recipe of extra contrast and saturation. Still flattering and believable, never a filter. It must keep the skill's rules for skin, face detail, food and product colour.
 - **adaptive**: the skill's adaptive version, a treatment chosen for this photo by the reasoning in the skill, but always in colour. Black and white is its own version below, so never make the adaptive version black and white or nearly monochrome.
 - **bw**: a black and white conversion built for this photo, not a desaturated copy. Use the B&W mix to place each colour's tone so the subject separates from the background (skin bright and glowing, skies darker when they hold shape, clothing and surroundings set apart), then shape contrast with the tone curve and gentle local light. Keep a true white and a true black, and texture in dark clothing and hair. Match the treatment to the photo: rich and contrasty for hard light and drama, softer and brighter for gentle scenes.
 
@@ -48,6 +48,6 @@ Local adjustments must never show. A visible circle, ring, spotlight or hard-edg
 
 After the last export, reply with only this JSON object and nothing else (no code fence):
 
-{"photoType": "<type and main subject, one line>", "diagnosis": "<what you saw before editing: purpose, light, problems, in 2 to 3 sentences>", "versions": [{"name": "<natural|strong|adaptive|bw>", "file": "<file name>", "summary": "<the look in one line>", "changes": ["<3 to 5 changes that mattered most>"], "review": "<what your check found and what you fixed, with the number of passes; or what is still wrong>"}], "notes": "<2 to 4 sentences for the photographer: what you saw, what you did, anything the tools could not do>"}
+{"photoType": "<type and main subject, one line>", "diagnosis": "<what you saw before editing: purpose, light, problems, in 2 to 3 sentences>", "versions": [{"name": "<natural|vivid|adaptive|bw>", "file": "<file name>", "summary": "<the look in one line>", "changes": ["<3 to 5 changes that mattered most>"], "review": "<what your check found and what you fixed, with the number of passes; or what is still wrong>"}], "notes": "<2 to 4 sentences for the photographer: what you saw, what you did, anything the tools could not do>"}
 
 If you cannot finish a version, leave it out of `versions` and say why in `notes`.

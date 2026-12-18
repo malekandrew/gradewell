@@ -11,7 +11,7 @@ pub fn wanted_versions(profile: &Profile) -> Vec<&'static str> {
     let v = &profile.versions;
     [
         (v.natural, "natural"),
-        (v.strong, "strong"),
+        (v.vivid, "vivid"),
         (v.adaptive, "adaptive"),
         (v.bw, "bw"),
     ]
@@ -64,7 +64,7 @@ mod tests {
         assert!(!out.contains("{{"), "unfilled placeholder in:\n{out}");
         assert!(out.contains("`/p/.gradewell/IMG_1/source/IMG_1.CR3`"));
         assert!(out.contains("**natural** → `natural.jpg`"));
-        assert!(out.contains("**strong** → `strong.jpg`"));
+        assert!(out.contains("**vivid** → `vivid.jpg`"));
         assert!(out.contains("**adaptive** → `adaptive.jpg`"));
         assert!(out.contains("Crop and straighten: allowed"));
     }
@@ -74,7 +74,7 @@ mod tests {
         let colour = starter_profiles().profiles[0].clone();
         assert_eq!(wanted_versions(&colour), ["natural"]);
         let out = build(TEMPLATE, &colour, Path::new("/x.jpg"), Path::new("/w"));
-        assert!(!out.contains("strong.jpg"));
+        assert!(!out.contains("vivid.jpg"));
         assert!(out.contains("Crop and straighten: not allowed"));
         assert!(out.contains("Do not use AI subject or sky masks"));
     }

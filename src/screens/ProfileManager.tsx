@@ -5,7 +5,7 @@ import styles from "./ProfileManager.module.css";
 const BLANK: Profile = {
   id: "",
   name: "",
-  versions: { natural: true, strong: false, adaptive: false, bw: false },
+  versions: { natural: true, vivid: false, adaptive: false, bw: false },
   crop: false,
   aiMasks: false,
 };
@@ -130,10 +130,10 @@ export function ProfileManager({ list, onChange, onClose }: Props) {
               hint="Balanced and true to the scene."
             />
             <Option
-              checked={draft.versions.strong}
-              onChange={(v) => setVersion("strong", v)}
-              title="Strong"
-              hint="A bolder grade: more contrast, deeper colour and a split tone."
+              checked={draft.versions.vivid}
+              onChange={(v) => setVersion("vivid", v)}
+              title="Vivid"
+              hint="Punchy, contrasty and deep, pushed the way the photo wants."
             />
             <Option
               checked={draft.versions.adaptive}
