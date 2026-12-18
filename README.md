@@ -63,9 +63,12 @@ and what its check found and fixed.
 - **Profiles.** Choose which versions to make (natural, vivid, adaptive, black and white), whether
   cropping is allowed and whether AI masks are used, and save that as a profile.
 - **Review before you keep.** Look at each photo large and flip between the original and
-  every version instantly with the number keys, or hold Space for the original. Compare
-  with a split divider, side by side at 100% zoom, or all versions at once, with
-  Claude's notes on what it saw and changed beside the photo.
+  every version instantly with the number keys (1 is the original). Compare with a split
+  divider, side by side at 100% zoom, or all versions at once, with Claude's notes on
+  what it saw and changed beside the photo.
+- **Tick as you go, keep in one go.** Press Space to tick the versions you like while
+  you step through the album, then keep everything from one summary screen, where you
+  also choose where the photos go.
 - **You decide what Keep does.** Save beside the original, replace it (the original
   moves to an `Originals` folder), or export to a folder: every option is a setting.
 
