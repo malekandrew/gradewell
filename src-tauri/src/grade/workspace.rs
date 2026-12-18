@@ -81,6 +81,9 @@ pub struct Job {
     pub finished_at: Option<u64>,
     #[serde(default)]
     pub cost_usd: Option<f64>,
+    /// Gradewell's measurement of each version against the original.
+    #[serde(default)]
+    pub audit: Option<super::audit::Audit>,
     /// Versions the user kept, and where they went.
     #[serde(default)]
     pub kept: Vec<Kept>,
@@ -262,6 +265,7 @@ mod tests {
             started_at: Some(2),
             finished_at: Some(3),
             cost_usd: None,
+            audit: None,
             kept: vec![],
             work_removed: false,
         };

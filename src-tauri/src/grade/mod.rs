@@ -1,6 +1,7 @@
 //! The grading engine: a queue of photos, graded one at a time by a
 //! headless Claude run with LightCraft, each in its own work folder.
 
+pub mod audit;
 pub mod keep;
 pub mod prompt;
 pub mod runner;
@@ -23,6 +24,8 @@ use workspace::{Job, JobStatus, Version};
 
 /// The longest one photo may take before it is stopped.
 const PHOTO_LIMIT: Duration = Duration::from_secs(30 * 60);
+/// The longest the fix pass after Gradewell's check may take.
+const FIX_LIMIT: Duration = Duration::from_secs(15 * 60);
 /// The event the UI listens to for progress.
 pub const EVENT: &str = "grading";
 
@@ -165,6 +168,7 @@ fn new_job(photo_id: &str, profile: &Profile, status: JobStatus) -> Job {
         started_at: None,
         finished_at: None,
         cost_usd: None,
+        audit: None,
         kept: vec![],
         work_removed: false,
     }
@@ -252,41 +256,114 @@ fn grade_one(app: &AppHandle, queue: &Queue, task: &Task) -> (JobStatus, Option<
         }
     };
 
-    let result = (|| -> Result<(Vec<Version>, stream::Summary, Option<f64>), String> {
-        let (edit, dir) = workspace::prepare(&task.album.path, &task.photo)
-            .map_err(|e| format!("could not prepare the work folder: {e}"))?;
-        let _ = workspace::write_job(&dir, &job);
-        emit(app, progress(Some("Starting Claude".into())));
+    let result =
+        (|| -> Result<(Vec<Version>, stream::Summary, Option<f64>, audit::Audit), String> {
+            let (edit, dir) = workspace::prepare(&task.album.path, &task.photo)
+                .map_err(|e| format!("could not prepare the work folder: {e}"))?;
+            let _ = workspace::write_job(&dir, &job);
+            emit(app, progress(Some("Starting Claude".into())));
 
-        let tools = find_tools(app)?;
-        let template = std::fs::read_to_string(skills_dir(app)?.join("prompts/grade.md"))
-            .map_err(|e| format!("the bundled grading prompt is missing: {e}"))?;
-        let prompt = prompt::build(&template, &task.profile, &edit, &dir);
-        let outcome = runner::run(&tools, &prompt, &dir, PHOTO_LIMIT, &queue.cancel, |step| {
-            queue.state.lock().expect("queue lock").step = Some(step.to_string());
-            emit(app, progress(Some(step.to_string())));
-        })
-        .map_err(|e| e.to_string())?;
+            let tools = find_tools(app)?;
+            let skills = skills_dir(app)?;
+            let template = std::fs::read_to_string(skills.join("prompts/grade.md"))
+                .map_err(|e| format!("the bundled grading prompt is missing: {e}"))?;
+            let prompt = prompt::build(&template, &task.profile, &edit, &dir);
+            let on_step = |step: &str| {
+                queue.state.lock().expect("queue lock").step = Some(step.to_string());
+                emit(app, progress(Some(step.to_string())));
+            };
+            let outcome = runner::run(
+                &tools,
+                &prompt,
+                &dir,
+                None,
+                PHOTO_LIMIT,
+                &queue.cancel,
+                on_step,
+            )
+            .map_err(|e| e.to_string())?;
 
-        let versions = collect_versions(&dir, &task.profile, outcome.summary.as_ref());
-        if versions.is_empty() {
-            return Err("Claude finished, but no versions were exported".into());
-        }
-        let summary = outcome.summary.unwrap_or_else(|| stream::Summary {
-            notes: outcome.final_text,
-            ..Default::default()
-        });
-        let _ = std::fs::write(
-            dir.join("notes.md"),
-            notes_markdown(&summary, &versions, job.graded_from.as_deref()),
-        );
-        Ok((versions, summary, outcome.cost_usd))
-    })();
+            let mut summary = outcome.summary.unwrap_or_else(|| stream::Summary {
+                notes: outcome.final_text,
+                ..Default::default()
+            });
+            let mut versions = collect_versions(&dir, &task.profile, Some(&summary));
+            if versions.is_empty() {
+                return Err("Claude finished, but no versions were exported".into());
+            }
+            let mut cost = outcome.cost_usd;
+
+            // Gradewell's own measurement, and one fix pass if it finds anything.
+            on_step("Checking the exports against the original");
+            let cache = app
+                .path()
+                .app_cache_dir()
+                .map_err(|e| e.to_string())?
+                .join("thumbs");
+            let people = summary.people == Some(true);
+            let first = measure(&task.photo, &dir, &versions, people, &cache);
+            let audit = match first {
+                None => audit::Audit {
+                    note: Some("Gradewell could not read the original to measure against.".into()),
+                    ..Default::default()
+                },
+                Some(first) if first.iter().all(|(_, _, f)| f.is_empty()) => to_audit(first, None),
+                Some(first) => match (
+                    &outcome.session_id,
+                    std::fs::read_to_string(skills.join("prompts/fix.md")),
+                ) {
+                    (Some(session), Ok(fix)) => {
+                        on_step("Fixing what the check found");
+                        let fix = fix.replace("{{findings}}", &audit::for_claude(&first));
+                        match runner::run(
+                            &tools,
+                            &fix,
+                            &dir,
+                            Some(session),
+                            FIX_LIMIT,
+                            &queue.cancel,
+                            on_step,
+                        ) {
+                            Ok(o) => {
+                                cost = Some(cost.unwrap_or(0.0) + o.cost_usd.unwrap_or(0.0));
+                                if let Some(s) = o.summary {
+                                    merge_summary(&mut summary, s);
+                                }
+                                versions = collect_versions(&dir, &task.profile, Some(&summary));
+                                on_step("Checking the fixed exports");
+                                match measure(&task.photo, &dir, &versions, people, &cache) {
+                                    Some(second) => to_audit(second, Some(&first)),
+                                    None => to_audit(first, None),
+                                }
+                            }
+                            Err(runner::RunError::Cancelled) => return Err("cancelled".into()),
+                            Err(e) => audit::Audit {
+                                note: Some(format!("The fix pass did not finish: {e}")),
+                                ..to_audit(first, None)
+                            },
+                        }
+                    }
+                    _ => to_audit(first, None),
+                },
+            };
+
+            let _ = std::fs::write(
+                dir.join("notes.md"),
+                notes_markdown(
+                    &summary,
+                    &versions,
+                    job.graded_from.as_deref(),
+                    Some(&audit),
+                ),
+            );
+            Ok((versions, summary, cost, audit))
+        })();
 
     job.finished_at = Some(workspace::now());
     let status = match result {
-        Ok((versions, summary, cost)) => {
+        Ok((versions, summary, cost, audit)) => {
             job.status = JobStatus::Done;
+            job.audit = Some(audit);
             job.versions = versions;
             job.photo_type = summary.photo_type;
             job.diagnosis = summary.diagnosis;
@@ -315,6 +392,100 @@ fn grade_one(app: &AppHandle, queue: &Queue, task: &Task) -> (JobStatus, Option<
 
 /// The versions that really exist on disk, in profile order, with Claude's
 /// descriptions where it gave them.
+/// Measures every version against the original. `None` when the original
+/// can't be read.
+fn measure(
+    photo: &Photo,
+    dir: &Path,
+    versions: &[Version],
+    people: bool,
+    cache: &Path,
+) -> Option<Vec<(String, String, Vec<audit::Finding>)>> {
+    // The camera's own JPEG when there is one, else a preview of the RAW.
+    let (original, full) = match (&photo.image, &photo.raw) {
+        (Some(jpeg), _) => {
+            let img = audit::open(jpeg)?;
+            let full = image::image_dimensions(jpeg).ok().map(|(w, h)| {
+                if (w > h) == (img.width() > img.height()) {
+                    (w, h)
+                } else {
+                    (h, w)
+                }
+            });
+            (img, full)
+        }
+        (None, Some(raw)) => {
+            let preview = crate::thumbs::thumbnail(raw, cache, crate::thumbs::PREVIEW).ok()?;
+            (audit::open(&preview)?, None)
+        }
+        (None, None) => return None,
+    };
+    let natural_file = versions.iter().find(|v| v.name == "natural");
+    let natural = natural_file.and_then(|v| audit::open(&dir.join(&v.file)));
+    let aligned = match (full, natural_file) {
+        (Some(o), Some(v)) => image::image_dimensions(dir.join(&v.file))
+            .map(|e| audit::aligned(o, e))
+            .unwrap_or(false),
+        _ => false,
+    };
+    let reference = audit::Reference {
+        original: &original,
+        original_aligned: aligned,
+        natural: natural.as_ref(),
+        people,
+    };
+    Some(
+        versions
+            .iter()
+            .map(|v| {
+                let findings = match audit::open(&dir.join(&v.file)) {
+                    Some(img) => audit::check(&v.name, &img, &reference),
+                    None => vec![],
+                };
+                (v.name.clone(), v.file.clone(), findings)
+            })
+            .collect(),
+    )
+}
+
+fn to_audit(
+    found: Vec<(String, String, Vec<audit::Finding>)>,
+    before: Option<&[(String, String, Vec<audit::Finding>)]>,
+) -> audit::Audit {
+    audit::Audit {
+        fix_pass: before.is_some(),
+        versions: found
+            .into_iter()
+            .map(|(name, _, findings)| {
+                let fixed = before
+                    .and_then(|b| b.iter().find(|(n, _, _)| *n == name))
+                    .map(|(_, _, f)| audit::resolved(f, &findings))
+                    .unwrap_or_default();
+                audit::VersionAudit {
+                    name,
+                    findings,
+                    fixed,
+                }
+            })
+            .collect(),
+        note: None,
+    }
+}
+
+/// Folds the fix pass's reply into the first one: versions it describes
+/// replace the earlier descriptions, and the rest stay.
+fn merge_summary(base: &mut stream::Summary, fix: stream::Summary) {
+    for v in fix.versions {
+        match base.versions.iter_mut().find(|b| b.name == v.name) {
+            Some(b) => *b = v,
+            None => base.versions.push(v),
+        }
+    }
+    if !fix.notes.is_empty() {
+        base.notes = fix.notes;
+    }
+}
+
 pub fn collect_versions(
     dir: &Path,
     profile: &Profile,
@@ -344,6 +515,7 @@ pub fn notes_markdown(
     summary: &stream::Summary,
     versions: &[Version],
     graded_from: Option<&str>,
+    audit: Option<&audit::Audit>,
 ) -> String {
     let mut out = String::new();
     if !summary.photo_type.is_empty() {
@@ -369,6 +541,27 @@ pub fn notes_markdown(
         if !v.review.is_empty() {
             out += &format!("Check: {}\n\n", v.review);
         }
+    }
+    if let Some(a) = audit {
+        out += "## Gradewell's check\n\n";
+        if a.fix_pass {
+            out += "Claude made one fix pass after the first check.\n\n";
+        }
+        for v in &a.versions {
+            if v.findings.is_empty() {
+                out += &format!("- {}: passed\n", v.name);
+            }
+            for f in &v.fixed {
+                out += &format!("- {}: fixed: {}\n", v.name, f.text);
+            }
+            for f in &v.findings {
+                out += &format!("- {}: {}\n", v.name, f.text);
+            }
+        }
+        if let Some(n) = &a.note {
+            out += &format!("- {n}\n");
+        }
+        out += "\n";
     }
     if !summary.notes.is_empty() {
         out += &format!("## Notes\n\n{}\n", summary.notes);
@@ -401,12 +594,57 @@ mod tests {
     use crate::profiles::starter_profiles;
 
     #[test]
+    fn fix_pass_reply_replaces_only_the_versions_it_describes() {
+        let mut base = stream::parse_summary(
+            r#"{"photoType":"Street","people":true,"versions":[{"name":"natural","file":"natural.jpg","summary":"a","changes":[]},{"name":"vivid","file":"vivid.jpg","summary":"b","changes":[]}],"notes":"first"}"#,
+        )
+        .unwrap();
+        assert_eq!(base.people, Some(true));
+        let fix = stream::parse_summary(
+            r#"{"versions":[{"name":"vivid","file":"vivid.jpg","summary":"b2","changes":[],"review":"Whites were grey; raised them."}],"notes":""}"#,
+        )
+        .unwrap();
+        merge_summary(&mut base, fix);
+        assert_eq!(base.photo_type, "Street");
+        assert_eq!(base.notes, "first");
+        assert_eq!(base.versions[0].summary, "a");
+        assert_eq!(base.versions[1].summary, "b2");
+    }
+
+    #[test]
+    fn audit_shows_in_the_notes() {
+        let finding = |k: &str, t: &str| audit::Finding {
+            kind: k.into(),
+            text: t.into(),
+        };
+        let first = vec![(
+            "natural".to_string(),
+            "natural.jpg".to_string(),
+            vec![
+                finding("greyWhites", "Whites went grey."),
+                finding("darker", "Darker."),
+            ],
+        )];
+        let second = vec![(
+            "natural".to_string(),
+            "natural.jpg".to_string(),
+            vec![finding("darker", "Darker, on purpose.")],
+        )];
+        let a = to_audit(second, Some(&first));
+        assert!(a.fix_pass);
+        assert_eq!(a.versions[0].fixed[0].kind, "greyWhites");
+        let md = notes_markdown(&stream::Summary::default(), &[], None, Some(&a));
+        assert!(md.contains("natural: fixed: Whites went grey."));
+        assert!(md.contains("natural: Darker, on purpose."));
+    }
+
+    #[test]
     fn notes_keep_the_diagnosis_and_checks() {
         let summary = stream::parse_summary(
             r#"{"photoType":"Street, couple","diagnosis":"Flat light, clashing colours.","versions":[{"name":"adaptive","file":"adaptive.jpg","summary":"Black and white","changes":["B&W mix"],"review":"Faces were grey; lifted orange. 2 passes."}],"notes":"Good moment."}"#,
         )
         .unwrap();
-        let md = notes_markdown(&summary, &summary.versions, Some("IMG_1.CR3"));
+        let md = notes_markdown(&summary, &summary.versions, Some("IMG_1.CR3"), None);
         assert!(md.starts_with("# Street, couple"));
         assert!(md.contains("Graded from IMG_1.CR3"));
         assert!(md.contains("## What Claude saw\n\nFlat light, clashing colours."));

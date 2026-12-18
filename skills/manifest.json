@@ -12,6 +12,11 @@
       "id": "grade",
       "path": "prompts/grade.md",
       "description": "The task Gradewell gives Claude for one photo; filled in from the profile."
+    },
+    {
+      "id": "fix",
+      "path": "prompts/fix.md",
+      "description": "The follow-up Gradewell sends when its own measurement of the exports finds a problem."
     }
   ]
 }

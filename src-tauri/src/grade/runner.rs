@@ -23,6 +23,8 @@ pub struct Tools {
 }
 
 pub struct Outcome {
+    /// The Claude session, for a follow-up run with `--resume`.
+    pub session_id: Option<String>,
     pub summary: Option<Summary>,
     pub final_text: String,
     pub cost_usd: Option<f64>,
@@ -44,8 +46,14 @@ pub enum RunError {
 
 /// The arguments for `claude`. Built-in tools are switched off (`--tools ""`),
 /// so Claude can only use LightCraft, and only LightCraft is allowed to run
-/// without a prompt.
-pub fn claude_args(tools: &Tools, prompt: &str, workdir: &Path) -> Vec<String> {
+/// without a prompt. With `resume`, the run continues that session, so
+/// Claude still has the photo, its diagnosis and every saved setting.
+pub fn claude_args(
+    tools: &Tools,
+    prompt: &str,
+    workdir: &Path,
+    resume: Option<&str>,
+) -> Vec<String> {
     // LightCraft imports the photos in the folder it is started on and exits
     // if there are none, so point it at the photo's copies, not the work folder.
     let library = workdir.join(crate::grade::workspace::SOURCE);
@@ -58,7 +66,7 @@ pub fn claude_args(tools: &Tools, prompt: &str, workdir: &Path) -> Vec<String> {
             }
         }
     });
-    vec![
+    let mut args: Vec<String> = vec![
         "-p".into(),
         prompt.into(),
         "--output-format".into(),
@@ -75,21 +83,29 @@ pub fn claude_args(tools: &Tools, prompt: &str, workdir: &Path) -> Vec<String> {
         "mcp__lightcraft".into(),
         "--permission-mode".into(),
         "dontAsk".into(),
-    ]
+    ];
+    if let Some(id) = resume {
+        args.push("--resume".into());
+        args.push(id.into());
+    }
+    args
 }
 
 /// Runs Claude in `workdir`, calling `on_step` with each progress step.
-/// Writes the raw stream to `log.jsonl` in the work folder.
+/// Appends the raw stream to `log.jsonl` in the work folder (a follow-up
+/// run adds to the same log).
+#[allow(clippy::too_many_arguments)]
 pub fn run(
     tools: &Tools,
     prompt: &str,
     workdir: &Path,
+    resume: Option<&str>,
     limit: Duration,
     cancel: &AtomicBool,
     mut on_step: impl FnMut(&str),
 ) -> Result<Outcome, RunError> {
     let mut cmd = Command::new(&tools.claude);
-    cmd.args(claude_args(tools, prompt, workdir))
+    cmd.args(claude_args(tools, prompt, workdir, resume))
         .current_dir(workdir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -115,7 +131,14 @@ pub fn run(
         s
     });
 
-    let mut log = std::io::BufWriter::new(std::fs::File::create(workdir.join("log.jsonl"))?);
+    let log_file = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(resume.is_some())
+        .truncate(resume.is_none())
+        .open(workdir.join("log.jsonl"))?;
+    let mut log = std::io::BufWriter::new(log_file);
+    let mut session_id = None;
     let start = Instant::now();
     let mut result: Option<(bool, String, Option<f64>)> = None;
     let stop = |child: &mut std::process::Child| {
@@ -138,6 +161,7 @@ pub fn run(
                 for ev in stream::parse_line(&line) {
                     match ev {
                         Event::Step(s) => on_step(&s),
+                        Event::Session(id) => session_id = Some(id),
                         Event::Result {
                             is_error,
                             text,
@@ -156,6 +180,7 @@ pub fn run(
 
     match result {
         Some((false, text, cost_usd)) => Ok(Outcome {
+            session_id,
             summary: stream::parse_summary(&text),
             final_text: text,
             cost_usd,
@@ -223,7 +248,7 @@ mod tests {
         let claude = fake_claude(
             &bin,
             &format!(
-                r#"echo '{{"type":"system","subtype":"init"}}'
+                r#"echo '{{"type":"system","subtype":"init","session_id":"s-1"}}'
 echo '{{"type":"assistant","message":{{"content":[{{"type":"tool_use","name":"mcp__lightcraft__render_photo","input":{{}}}}]}}}}'
 touch natural.jpg
 echo '{{"type":"assistant","message":{{"content":[{{"type":"tool_use","name":"mcp__lightcraft__export","input":{{"path":"natural.jpg"}}}}]}}}}'
@@ -235,6 +260,7 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"{summary}
             &tools(claude),
             "grade it",
             &work,
+            None,
             Duration::from_secs(20),
             &AtomicBool::new(false),
             |s| steps.push(s.to_string()),
@@ -244,6 +270,7 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"{summary}
         let s = out.summary.unwrap();
         assert_eq!(s.versions[0].file, "natural.jpg");
         assert_eq!(out.cost_usd, Some(0.5));
+        assert_eq!(out.session_id.as_deref(), Some("s-1"));
         assert!(work.join("natural.jpg").is_file());
         assert!(work.join("log.jsonl").is_file());
 
@@ -258,6 +285,7 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"{summary}
             assert!(args.lines().any(|l| l == a), "missing {a} in {args}");
         }
         assert!(args.contains("\"args\":[\"mcp\","));
+        assert!(!args.lines().any(|l| l == "--resume"));
         assert!(
             args.contains("/source\"]"),
             "LightCraft must open the source copies: {args}"
@@ -278,6 +306,7 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"{summary}
             &tools(claude),
             "x",
             &work,
+            None,
             Duration::from_secs(20),
             &AtomicBool::new(false),
             |_| {},
@@ -294,6 +323,7 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"{summary}
             &tools(crash),
             "x",
             &work,
+            None,
             Duration::from_secs(20),
             &AtomicBool::new(false),
             |_| {},
@@ -315,6 +345,7 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"{summary}
             &tools(slow.clone()),
             "x",
             &work,
+            None,
             Duration::from_secs(20),
             &cancelled,
             |_| {},
@@ -327,6 +358,7 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"{summary}
             &tools(slow),
             "x",
             &work,
+            None,
             Duration::from_millis(300),
             &AtomicBool::new(false),
             |_| {},

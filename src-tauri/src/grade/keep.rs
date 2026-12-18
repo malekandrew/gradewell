@@ -215,6 +215,7 @@ mod tests {
             started_at: None,
             finished_at: None,
             cost_usd: None,
+            audit: None,
             kept: vec![],
             work_removed: false,
         };

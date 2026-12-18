@@ -11,6 +11,8 @@ use super::workspace::Version;
 pub enum Event {
     /// A short, human description of what Claude is doing now.
     Step(String),
+    /// The session started; its id lets a later run pick up where it ended.
+    Session(String),
     /// The run ended. `text` is Claude's final reply.
     Result {
         is_error: bool,
@@ -25,6 +27,12 @@ pub fn parse_line(line: &str) -> Vec<Event> {
         return vec![];
     };
     match v.get("type").and_then(Value::as_str) {
+        Some("system") => v
+            .get("session_id")
+            .and_then(Value::as_str)
+            .filter(|_| v.get("subtype").and_then(Value::as_str) == Some("init"))
+            .map(|id| vec![Event::Session(id.to_string())])
+            .unwrap_or_default(),
         Some("assistant") => v
             .pointer("/message/content")
             .and_then(Value::as_array)
@@ -109,6 +117,9 @@ pub struct Summary {
     pub versions: Vec<Version>,
     #[serde(default)]
     pub notes: String,
+    /// Whether people are in the frame, so Gradewell knows to measure skin.
+    #[serde(default)]
+    pub people: Option<bool>,
 }
 
 /// Finds the JSON summary in Claude's final reply, tolerating a code fence
@@ -143,6 +154,14 @@ mod tests {
                 Event::Step("Exporting natural.jpg".into()),
             ]
         );
+    }
+
+    #[test]
+    fn init_line_gives_the_session() {
+        let init = json!({"type":"system","subtype":"init","session_id":"abc"}).to_string();
+        assert_eq!(parse_line(&init), vec![Event::Session("abc".into())]);
+        let other = json!({"type":"system","subtype":"status","session_id":"abc"}).to_string();
+        assert_eq!(parse_line(&other), vec![]);
     }
 
     #[test]

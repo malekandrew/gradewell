@@ -87,6 +87,6 @@ Local adjustments are invisible in the finished photo:
 
 After the last export, reply with only this JSON object and nothing else (no code fence):
 
-{"photoType": "<type and main subject, one line>", "diagnosis": "<what you saw before editing: purpose, light, which bright and dark areas hold detail, problems, in 2 to 4 sentences>", "versions": [{"name": "<natural|vivid|adaptive|bw>", "file": "<file name>", "summary": "<the look in one line>", "changes": ["<3 to 5 changes that mattered most>"], "review": "<what your check found (skin, highlights, shadows, 100% crop, masks) and what you fixed, with the number of passes; or what is still wrong>"}], "notes": "<2 to 4 sentences for the photographer: what you saw, what you did, anything the tools could not do>"}
+{"photoType": "<type and main subject, one line>", "people": <true when people are in the frame, otherwise false>, "diagnosis": "<what you saw before editing: purpose, light, which bright and dark areas hold detail, problems, in 2 to 4 sentences>", "versions": [{"name": "<natural|vivid|adaptive|bw>", "file": "<file name>", "summary": "<the look in one line>", "changes": ["<3 to 5 changes that mattered most>"], "review": "<what your check found (skin, highlights, shadows, 100% crop, masks) and what you fixed, with the number of passes; or what is still wrong>"}], "notes": "<2 to 4 sentences for the photographer: what you saw, what you did, anything the tools could not do>"}
 
 If you cannot finish a version, leave it out of `versions` and say why in `notes`.
