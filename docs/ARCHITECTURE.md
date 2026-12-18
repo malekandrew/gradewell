@@ -55,6 +55,11 @@ is visible, so switching is instant with no transition. The photos either side a
 loaded ahead of time. Layouts: single, split with a divider, side by side (both sides
 share one zoom and pan), and all versions at once.
 
+Every photo has a stage: **to grade** (never graded, failed, discarded, or grading now),
+**to review** (versions made, nothing kept) or **graded** (a version was kept). The
+album has a tab for each with counts. Review and the keep summary work on the photos to
+review; once a version is kept the photo moves to Graded.
+
 Space ticks the version on show. Ticks are stored in the app's local storage by album
 and photo until kept, so a whole album can be reviewed over several sessions. The keep
 summary lists every ticked photo, takes the Keep choices (saved to `settings.json`) and

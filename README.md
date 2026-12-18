@@ -69,6 +69,8 @@ and what its check found and fixed.
 - **Tick as you go, keep in one go.** Press Space to tick the versions you like while
   you step through the album, then keep everything from one summary screen, where you
   also choose where the photos go.
+- **Always know what's left.** Album tabs show what is still to grade, what is waiting
+  for review and what is graded (a version kept), with counts.
 - **You decide what Keep does.** Save beside the original, replace it (the original
   moves to an `Originals` folder), or export to a folder: every option is a setting.
 
