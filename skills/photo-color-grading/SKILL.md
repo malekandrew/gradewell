@@ -103,7 +103,7 @@ This base is the same for both versions. Use the adjustment reference at the end
 1. **Crop and straighten** with `crop`: level horizons and verticals, remove edge distractions, put the subject on a strong point. Keep the original aspect ratio unless the photo clearly needs another.
 2. **Lens corrections** if available.
 3. **White balance:** neutralize first. Skin should read healthy (not orange, not pink, not gray), whites white.
-4. **Exposure, highlights, shadows, whites, blacks:** subject well exposed, nothing important clipped, shadows still have depth. Fix only what is actually broken: a well-exposed photo (especially a JPEG) may need little or no highlight recovery.
+4. **Exposure, highlights, shadows, whites, blacks:** subject well exposed, shadows still have depth. First render 100% crops of the brightest and darkest areas and see which hold detail. Recover highlights only where detail is there to come back (a sky with pale blue or cloud shape, a bright wall with texture), and only as far as it returns. A flat pure-white sky, window or lamp holds nothing to recover: leave it a clean, bright white, since pulling it down only turns it grey. Where a bright area mixes the two, recover the part with detail locally (a soft gradient or sky mask) and keep global whites up. Lift shadows the same way, only where texture is waiting. Work from the RAW when there is one: it holds far more highlight and shadow range than the JPEG.
 5. **Reset the end points:** after pulling highlights or lifting shadows, push whites up and blacks down again until the brightest real whites (a scarf, a shirt, a white sneaker) read white, not gray, and the deepest shadows read near black. Recovery without this step makes the photo darker and flatter than the original.
 6. **Don't crush important shadows:** a black coat, dark hair or a dark jacket should still read as black but show texture (fabric, seams, strands). If it is near pure black in the camera file or after step 5, add a luminance-range mask on the darkest tones (`mask.add` with `kind: luminanceRange`, `lo: 0`, `hi` about 0.15) with shadows +30 to +40, blacks +20 to +25 and a little exposure. Leave global blacks at 0 to -8 on photos with dark clothing; pull them lower only for an intentional low-key look.
 7. **Noise reduction** if the photo needs it, especially where shadows were lifted.
@@ -187,7 +187,7 @@ Slider ranges assume Lightroom-style scales (most are -100 to +100). Adjust to t
 
 ### Tone (light)
 - **Exposure:** subject well exposed, usually midtones around the middle of the histogram. Low-key looks can sit lower, airy looks higher.
-- **Highlights:** pull down (-20 to -80) only where something is actually clipped or too bright (sky, skin shine, windows). Pulling highlights on a photo that doesn't need it grays out whites.
+- **Highlights:** pull down (-20 to -80) only where a bright area still holds detail that comes back (a sky with gradation, skin shine, a textured wall). Areas that are flat pure white stay white; pulling highlights on them, or on a photo that doesn't need it, greys out whites.
 - **Shadows:** lift (+10 to +50) to open detail; keep some true shadow so the image doesn't go flat.
 - **Whites:** set the bright point; push until just before clipping for punch. After a strong highlights pull, whites usually need +10 to +30 to bring back sparkle. Don't leave whites negative unless something important still clips.
 - **Blacks:** set the dark point. With dark clothing in the frame, stay around 0 to -8 and protect it with a luminance-range mask; go lower only for intentional low-key looks.
@@ -217,7 +217,7 @@ This is where a pro edit separates from a basic one. Shape the palette:
 - **Midtones:** usually light or none; can warm skin slightly.
 - **Highlights:** warm (35 to 55) for golden and cinematic; cool for winter or clinical. Saturation 5 to 20 (up to 30 in the adaptive version).
 - **Balance and blending:** balance toward shadows for moody looks, toward highlights for bright looks.
-Check skin after grading; pull back if faces shift color.
+Check skin after grading with face crops beside the original. If faces shift color, protect them with a color-range mask on the skin tones that brings hue and saturation back, or ease the grading, then check again.
 
 ### Local work (masks)
 This is the biggest step from good to professional.
@@ -231,6 +231,6 @@ This is the biggest step from good to professional.
 
 ### Finish
 - **Vignette:** subtle darkening (-5 to -25) to hold the eye; stronger for dramatic.
-- **Grain:** small amount for film or moody looks; skip for clean product and portrait work.
+- **Grain:** fine and even, sized to the look and the photo's resolution, checked at 100% so it reads as texture rather than noise. Natural versions stay clean; creative versions usually take a light grain.
 - **Sharpening:** moderate with masking so only edges sharpen.
 - **Noise reduction:** for high ISO and lifted shadows; don't smear detail.

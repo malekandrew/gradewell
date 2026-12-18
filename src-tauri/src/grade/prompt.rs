@@ -37,12 +37,16 @@ pub fn build(template: &str, profile: &Profile, photo: &Path, workdir: &Path) ->
     } else {
         "use only LightCraft's built-in masks (linear gradients, luminance and colour ranges, and radial masks only as described below). Do not use AI subject or sky masks."
     };
+    let grain_natural = "It stays clean, with no grain.";
+    let grain_look = "Finish it with a light, fine grain tuned to the look.";
     template
         .replace("{{photo}}", &photo.display().to_string())
         .replace("{{workdir}}", &workdir.display().to_string())
         .replace("{{versions}}", &versions)
         .replace("{{crop}}", crop)
         .replace("{{masks}}", masks)
+        .replace("{{grain_natural}}", grain_natural)
+        .replace("{{grain_look}}", grain_look)
 }
 
 #[cfg(test)]
