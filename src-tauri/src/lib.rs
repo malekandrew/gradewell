@@ -64,11 +64,17 @@ fn add_album(
 }
 
 /// Lets the web view load an album's photos and graded versions at full
-/// size: the album folder itself (not its subfolders) and everything in
-/// its `.gradewell` work folder.
+/// size: the album folder itself, the `Originals` and `Graded` folders
+/// that Keep may make, and everything in its `.gradewell` work folder.
 fn allow_album(app: &tauri::AppHandle, folder: &std::path::Path) {
     let scope = app.asset_protocol_scope();
-    let _ = scope.allow_directory(folder, false);
+    for dir in [
+        folder.to_path_buf(),
+        folder.join(grade::keep::ORIGINALS),
+        folder.join(grade::keep::GRADED),
+    ] {
+        let _ = scope.allow_directory(dir, false);
+    }
     let _ = scope.allow_directory(folder.join(grade::workspace::DIR), true);
 }
 
