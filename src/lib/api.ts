@@ -477,3 +477,17 @@ function previewImage(path: string, size: ImageSize): string {
   previewCache.set(key, url);
   return url;
 }
+
+/**
+ * Where a photo is in the album's workflow: still to grade (never graded,
+ * failed, discarded or grading now), graded but still to review, or graded
+ * for good (a version was kept).
+ */
+export type Stage = "toGrade" | "toReview" | "graded";
+
+export function stageOf(photo: Photo, live?: JobStatus): Stage {
+  if (live === "queued" || live === "running") return "toGrade";
+  const job = photo.job;
+  if (job?.status !== "done" || job.versions.length === 0) return "toGrade";
+  return job.kept.length > 0 ? "graded" : "toReview";
+}
