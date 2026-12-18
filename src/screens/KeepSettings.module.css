@@ -1,0 +1,21 @@
+.backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .5); display: flex; align-items: flex-start; justify-content: center; padding: 72px 24px 24px; overflow: auto; }
+.sheet { width: 560px; max-width: 100%; display: flex; flex-direction: column; gap: 18px; padding: 24px 26px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 24px 64px rgba(0, 0, 0, .5); }
+.sheet h2 { font-size: 18px; }
+.group { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.groupLabel { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fog); padding: 0 0 4px; }
+.option { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.option > input, .sub > input { position: absolute; opacity: 0; width: 20px; height: 20px; margin: 0; }
+.radio { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 1.5px solid var(--fog); }
+.option > input:checked + .radio { border: 6px solid var(--steel); }
+.box { width: 20px; height: 20px; flex: none; border-radius: 5px; border: 1.5px solid var(--fog); color: var(--paper); display: flex; align-items: center; justify-content: center; }
+input:checked + .box { background: var(--steel); border-color: var(--steel); }
+input:focus-visible + .radio, input:focus-visible + .box { outline: 2px solid var(--steel); outline-offset: 2px; }
+.text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.title { font-size: 14px; font-weight: 500; }
+.hint { font-size: 12px; color: var(--fog); line-height: 1.45; }
+.sub { position: relative; display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; cursor: pointer; }
+.folderRow { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.folderRow .btn { height: 30px; padding: 0 12px; }
+.folder { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 6px 8px; }
+.error { margin: 0; color: var(--bad); }
+.actions { display: flex; justify-content: flex-end; gap: 10px; }

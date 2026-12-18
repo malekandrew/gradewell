@@ -40,6 +40,33 @@ My Album/
 
 Keeping a version applies the user's Keep setting; until then the originals are untouched.
 
+## Review and Keep (milestone 5)
+
+The review view shows one graded photo large, with its original and every version.
+Images come from the `thumbnail` command at three sizes: 640 px for the grid, 2560 px
+previews for the review view, and the full-size file once the user zooms in (JPEGs are
+served as they are; RAW and HEIC go through `sips`). All are cached in the app's cache
+folder, never in the album. Album folders, their `Originals` and `Graded` folders and
+their `.gradewell` folder are added to the asset protocol scope at launch and when an
+album is added.
+
+Every version of the photo is loaded and stacked in the view, and only the one on show
+is visible, so switching is instant with no transition. The photos either side are
+loaded ahead of time. Layouts: single, split with a divider, side by side (both sides
+share one zoom and pan), and all versions at once.
+
+Keep follows `settings.json` (`keep.rs`):
+
+- **Beside** (default): copies the version next to the original as `IMG_4021-natural.jpg`.
+- **Replace**: moves the original JPEG (and the RAW, if chosen) into `Originals/`, and the
+  first kept version takes the original's name. Others are saved beside it.
+- **Folder**: copies into the chosen folder, or `Graded/` inside the album.
+
+Names never overwrite: a taken name gets " 2", " 3". With "remove work files" on, the
+`source/` copies, version files and log are deleted after keeping; `job.json` and
+`notes.md` stay. `job.json` records what was kept and where. Discard deletes the photo's
+`.gradewell/<photo>/` folder only; originals and kept files stay.
+
 ## Grading (milestone 4)
 
 The core requirement: Gradewell never applies one fixed look to every photo. Claude

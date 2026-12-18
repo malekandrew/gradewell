@@ -72,6 +72,8 @@ pub fn scan(folder: &Path) -> Result<Vec<Photo>, ScanError> {
     if !folder.is_dir() {
         return Err(ScanError::Missing);
     }
+    // Versions kept beside the originals belong to their photo, not the grid.
+    let kept_beside = kept_files(folder);
     // Keyed by lower-case stem so IMG_1.CR3 and img_1.jpg pair up.
     let mut groups: BTreeMap<String, Photo> = BTreeMap::new();
     for entry in std::fs::read_dir(folder)? {
@@ -79,7 +81,7 @@ pub fn scan(folder: &Path) -> Result<Vec<Photo>, ScanError> {
         let path = entry.path();
         let name = entry.file_name();
         let Some(name) = name.to_str() else { continue };
-        if name.starts_with('.') || !entry.file_type()?.is_file() {
+        if name.starts_with('.') || !entry.file_type()?.is_file() || kept_beside.contains(&path) {
             continue;
         }
         let Some(kind) = classify(&path) else {
@@ -127,6 +129,21 @@ pub fn scan(folder: &Path) -> Result<Vec<Photo>, ScanError> {
         .collect();
     photos.sort_by(|a, b| natural_cmp(&a.id, &b.id));
     Ok(photos)
+}
+
+/// Files that Keep saved next to the originals, read from the work folder.
+fn kept_files(folder: &Path) -> std::collections::HashSet<PathBuf> {
+    let work = folder.join(crate::grade::workspace::DIR);
+    let Ok(entries) = std::fs::read_dir(work) else {
+        return Default::default();
+    };
+    entries
+        .filter_map(Result::ok)
+        .filter_map(|e| crate::grade::workspace::read_job(&e.path()))
+        .flat_map(|job| job.kept)
+        .filter(|k| !k.replaced)
+        .map(|k| k.path)
+        .collect()
 }
 
 /// Compares names so that IMG_9 sorts before IMG_10.

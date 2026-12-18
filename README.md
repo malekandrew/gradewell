@@ -62,8 +62,12 @@ and what its check found and fixed.
   per photo. Your originals are never edited.
 - **Profiles.** Choose which versions to make (natural, vivid, adaptive, black and white), whether
   cropping is allowed and whether AI masks are used, and save that as a profile.
-- **You decide what Keep does.** Replace the original, save beside it, or export
-  elsewhere: every option is a setting.
+- **Review before you keep.** Look at each photo large and flip between the original and
+  every version instantly with the number keys, or hold Space for the original. Compare
+  with a split divider, side by side at 100% zoom, or all versions at once, with
+  Claude's notes on what it saw and changed beside the photo.
+- **You decide what Keep does.** Save beside the original, replace it (the original
+  moves to an `Originals` folder), or export to a folder: every option is a setting.
 
 > Gradewell is early. See the [roadmap](docs/ROADMAP.md) for what works today.
 

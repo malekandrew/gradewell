@@ -19,10 +19,14 @@ interface Props {
   onChooseProfile: (id: string) => void;
   onManageProfiles: () => void;
   grading: ReturnType<typeof useGrading>;
+  /** Opens the review view at a graded photo. */
+  onReview: (photoId: string) => void;
+  /** The review view is open on top: leave the keyboard to it. */
+  paused: boolean;
 }
 
 /** One album: its header and a grid of its photos, read in place. */
-export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChooseProfile, onManageProfiles, grading }: Props) {
+export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChooseProfile, onManageProfiles, grading, onReview, paused }: Props) {
   const count = photos.kind === "ready" ? photos.photos.length : null;
   const list = useMemo(() => (photos.kind === "ready" ? photos.photos : []), [photos]);
   const ids = useMemo(() => list.map((p) => p.id), [list]);
@@ -34,6 +38,7 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
 
   // ⌘A selects every photo, Escape clears the selection.
   useEffect(() => {
+    if (paused) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
@@ -45,9 +50,12 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selectAll, clear]);
+  }, [selectAll, clear, paused]);
 
   const n = selection.selected.size;
+  const graded = list.filter((p) => p.job?.status === "done" && p.job.versions.length > 0);
+  // Review starts at the first selected graded photo, or the first graded one.
+  const reviewStart = graded.find((p) => selection.selected.has(p.id)) ?? graded[0];
 
   const confirmRemove = async () => {
     const message = `Remove “${album.name}” from Gradewell? The folder and its photos stay where they are.`;
@@ -88,6 +96,15 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
         >
           {selection.allSelected ? "Select none" : "Select all"}
         </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!reviewStart}
+          onClick={() => reviewStart && onReview(reviewStart.id)}
+          title={reviewStart ? "Compare versions and keep the ones you like" : "Grade photos first"}
+        >
+          {graded.length > 0 ? `Review ${graded.length}` : "Review"}
+        </button>
         <ProfilePicker list={profiles} onChoose={onChooseProfile} onManage={onManageProfiles} />
         <button
           type="button"
@@ -126,6 +143,7 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
                 selected={selection.selected.has(p.id)}
                 live={grading.statuses[`${album.id}/${p.id}`]}
                 onToggle={(index, e) => selection.toggle(index, e.shiftKey)}
+                onOpen={() => onReview(p.id)}
               />
             ))}
           </div>

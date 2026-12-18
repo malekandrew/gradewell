@@ -63,3 +63,4 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; 
 .titlebar { height: 44px; flex: none; -webkit-app-region: drag; }
 
 .update-banner { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; background: var(--graphite); border: 1px solid var(--copper); font-size: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

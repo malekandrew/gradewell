@@ -1,10 +1,11 @@
-import { inApp, type SetupReport } from "../lib/api";
+import { getSettings, inApp, type Settings, type SetupReport } from "../lib/api";
 import { useAlbums } from "../lib/useAlbums";
 import { useProfiles } from "../lib/useProfiles";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useGrading } from "../lib/useGrading";
 import { ProfileManager } from "./ProfileManager";
 import { AlbumView } from "./AlbumView";
+import { Review } from "./Review";
 import type { UpdateState } from "../lib/updater";
 import { Logo } from "../components/Logo";
 import { UpdateBanner } from "../components/UpdateBanner";
@@ -25,6 +26,11 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
   const albums = useAlbums();
   const profiles = useProfiles();
   const [managing, setManaging] = useState(false);
+  const [reviewing, setReviewing] = useState<string | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  useEffect(() => {
+    void getSettings().then(setSettings).catch(() => setSettings(null));
+  }, []);
   const { current, rescan } = albums;
   const currentId = current?.id;
   const grading = useGrading(
@@ -98,6 +104,8 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
             onChooseProfile={(id) => void profiles.choose(id)}
             onManageProfiles={() => setManaging(true)}
             grading={grading}
+            onReview={setReviewing}
+            paused={reviewing !== null || managing}
           />
         ) : (
           <div className={styles.empty}>
@@ -112,6 +120,17 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
           </div>
         )}
       </main>
+      {reviewing && albums.current && albums.photos.kind === "ready" && (
+        <Review
+          album={albums.current}
+          photos={albums.photos.photos}
+          startId={reviewing}
+          settings={settings}
+          onSettings={setSettings}
+          onChanged={() => void rescan(albums.current!.id, true)}
+          onClose={() => setReviewing(null)}
+        />
+      )}
       {managing && profiles.list && (
         <ProfileManager list={profiles.list} onChange={profiles.reload} onClose={() => setManaging(false)} />
       )}

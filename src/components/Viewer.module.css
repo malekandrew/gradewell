@@ -1,0 +1,11 @@
+.viewer { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+.zoomIn { cursor: zoom-in; }
+.grab { cursor: grab; }
+.grab:active { cursor: grabbing; }
+.passive { pointer-events: none; }
+/* No transition anywhere: a switch shows the other image at once. */
+.layer { position: absolute; inset: 0; pointer-events: none; }
+.layer img { position: absolute; display: block; max-width: none; image-rendering: auto; }
+.measuring { visibility: hidden; left: 0; top: 0; }
+.loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--fog); font-size: 13px; }
+.label { position: absolute; top: 12px; left: 12px; padding: 4px 10px; border-radius: 6px; background: rgba(20, 23, 28, .72); color: var(--paper); font-size: 12px; font-weight: 600; pointer-events: none; }

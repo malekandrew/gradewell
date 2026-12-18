@@ -20,6 +20,8 @@ interface Props {
   index: number;
   selected?: boolean;
   onToggle?: (index: number, event: React.MouseEvent) => void;
+  /** Opens a graded photo in the review view (double-click or Enter). */
+  onOpen?: () => void;
   /** A status from the live grading queue, newer than the photo's job.json. */
   live?: { status: JobStatus; error: string | null };
 }
@@ -31,7 +33,7 @@ const PILL: Partial<Record<JobStatus, { label: string; className: string }>> = {
   failed: { label: "Failed", className: "pill-missing" },
 };
 
-export const PhotoTile = memo(function PhotoTile({ photo, index, selected = false, onToggle, live }: Props) {
+export const PhotoTile = memo(function PhotoTile({ photo, index, selected = false, onToggle, onOpen, live }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -60,7 +62,9 @@ export const PhotoTile = memo(function PhotoTile({ photo, index, selected = fals
 
   const status = live?.status ?? photo.job?.status;
   const error = live?.error ?? photo.job?.error;
-  const pill = status ? PILL[status] : undefined;
+  const kept = !live && status === "done" && (photo.job?.kept.length ?? 0) > 0;
+  const pill = kept ? { label: "Kept", className: "pill-ready" } : status ? PILL[status] : undefined;
+  const canOpen = onOpen && status === "done" && (photo.job?.versions.length ?? 0) > 0;
 
   return (
     <div className={styles.tile} ref={ref}>
@@ -71,11 +75,23 @@ export const PhotoTile = memo(function PhotoTile({ photo, index, selected = fals
         aria-pressed={onToggle ? selected : undefined}
         aria-label={`${photo.id}, ${photo.kind}`}
         onClick={onToggle ? (e) => onToggle(index, e) : undefined}
+        onDoubleClick={canOpen ? onOpen : undefined}
+        onKeyDown={
+          canOpen
+            ? (e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  onOpen();
+                }
+              }
+            : undefined
+        }
+        title={canOpen ? "Double-click to review" : undefined}
       >
         {url && <img src={url} alt="" draggable={false} />}
         {failed && <span className={styles.noPreview}>No preview</span>}
         {pill && (
-          <span className={`pill ${pill.className} ${styles.status}`} title={status === "failed" && error ? error : undefined}>
+          <span className={`pill ${pill.className} ${styles.status}`} title={status === "failed" && error ? error : kept ? `Kept: ${photo.job!.kept.map((k) => k.version).join(", ")}` : undefined}>
             {pill.label}
           </span>
         )}
