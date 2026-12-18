@@ -24,9 +24,18 @@ Gradewell grades each photo by itself:
    the light is doing and what's wrong with it. Each photo gets a goal of its own: a
    portrait should flatter the person, food should look appetizing, a product should
    keep its true colour and a landscape should have depth.
-2. **It grades from what it saw.** Every adjustment comes from that reading: white
-   balance from the actual cast, masks on this photo's subject and sky, protection for
-   this photo's skin and dark clothing.
+2. **It grades from what it saw.** Claude decides what each photo needs: more punch
+   or more warmth, more contrast or gentler light, and what must not be lost. Every
+   adjustment comes from that:
+   - **Portraits:** skin tones and face detail come first. Faces stay healthy and
+     detailed, never crushed into shadow, and every other change is judged by what it
+     does to the face.
+   - **Landscapes:** with no skin to protect, the work goes into the land and sky:
+     their colours, depth and separation.
+   - **Dramatic shots:** hard light, storms and deep shadows stay dramatic. Gradewell
+     leans into the drama instead of flattening it into an evenly lit file.
+   - **Soft scenes:** gentle light stays gentle, without punch the photo doesn't want.
+   - **Food and products:** colours stay true and appetizing, never filtered.
 3. **It checks its own work.** Claude renders each result and compares it with the
    original. It looks at the subject, skin tones, whites and blacks, clipped
    highlights, halos and crushed shadows. It also checks whether the edit came out duller
