@@ -69,8 +69,16 @@ and what its check found and fixed.
 1. Download the latest `Gradewell_x.y.z_universal.dmg` from
    [Releases](https://github.com/malekandrew/Gradewell/releases).
 2. Open it and drag **Gradewell** to **Applications**.
-3. The first time, right-click Gradewell in Applications and choose **Open** (builds are
-   not notarized yet).
+3. Open Gradewell. Builds aren't notarized by Apple, so the first time macOS says
+   *"Gradewell" Not Opened* and that Apple could not verify it. Allow it in either of
+   two ways:
+   - Open **System Settings → Privacy & Security**, scroll to the message about
+     Gradewell and click **Open Anyway**, then confirm.
+   - Or run this once in Terminal:
+
+     ```sh
+     xattr -dr com.apple.quarantine /Applications/Gradewell.app
+     ```
 
 Gradewell updates itself: when a new release is out it offers to install it and restart.
 
