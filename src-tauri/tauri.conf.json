@@ -57,17 +57,18 @@
       "minimumSystemVersion": "12.0",
       "signingIdentity": "-",
       "dmg": {
+        "background": "dmg/background.png",
         "appPosition": {
-          "x": 180,
-          "y": 170
+          "x": 170,
+          "y": 190
         },
         "applicationFolderPosition": {
-          "x": 480,
-          "y": 170
+          "x": 490,
+          "y": 190
         },
         "windowSize": {
           "width": 660,
-          "height": 400
+          "height": 440
         }
       }
     }
