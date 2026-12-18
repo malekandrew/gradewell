@@ -7,6 +7,7 @@ import {
   originalPath,
   saveSettings,
   sortVersions,
+  stageOf,
   versionPath,
   VERSION_LABELS,
   type Album,
@@ -84,14 +85,16 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * all with one button.
  */
 export function KeepSummary({ album, photos, picks, onSetPicks, onClearPicks, settings, onSettings, onOpenPhoto, onChanged, onClose, onFinished }: Props) {
-  const graded = useMemo(() => photos.filter((p) => p.job?.status === "done" && p.job.versions.length > 0), [photos]);
+  // Only photos still to review: once a version is kept, the photo is done and leaves this screen.
+  const graded = useMemo(() => photos.filter((p) => stageOf(p) === "toReview"), [photos]);
   // Once keeping starts, the list is frozen so it still shows what was kept.
   const [frozen, setFrozen] = useState<{ rows: Photo[]; picks: Record<string, string[]> } | null>(null);
-  const live = graded.filter((p) => (picks[p.id]?.length ?? 0) > 0);
+  // Ticks on a finished photo (keeping one more version) count too.
+  const live = photos.filter((p) => stageOf(p) !== "toGrade" && (picks[p.id]?.length ?? 0) > 0);
   const rows = frozen?.rows ?? live;
   if (frozen) picks = frozen.picks;
-  // Graded photos with nothing ticked and nothing kept yet.
-  const untouched = graded.filter((p) => !picks[p.id]?.length && !p.job!.kept.length);
+  // Photos to review with nothing ticked.
+  const untouched = graded.filter((p) => !picks[p.id]?.length);
   const [keep, setKeep] = useState<KeepSettings>(settings?.keep ?? { mode: "beside", folder: null, moveRaw: false, removeWork: false });
   const [rest, setRest] = useState<"leave" | "discard">("leave");
   const [states, setStates] = useState<Record<string, RowState>>({});
@@ -227,7 +230,7 @@ export function KeepSummary({ album, photos, picks, onSetPicks, onClearPicks, se
 
           {untouched.length > 0 && !finished && (
             <section className={styles.rest}>
-              <h2>{plural(untouched.length, "graded photo")} with nothing ticked</h2>
+              <h2>{plural(untouched.length, "photo")} to review with nothing ticked</h2>
               <p className={styles.names}>{untouched.map((p) => p.id).join(", ")}</p>
               {quick.length > 0 && (
                 <div className={styles.quick}>

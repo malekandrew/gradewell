@@ -4,11 +4,13 @@ import {
   inApp,
   originalPath,
   sortVersions,
+  stageOf,
   versionPath,
   VERSION_LABELS,
   type Album,
   type Job,
   type Photo,
+  type Stage,
 } from "../lib/api";
 import { prefetch, useImages } from "../lib/useImages";
 import { FIT, Viewer, type Layer, type View } from "../components/Viewer";
@@ -48,18 +50,22 @@ interface Props {
   onClose: () => void;
 }
 
-const isGraded = (p: Photo) => p.job?.status === "done" && p.job.versions.length > 0;
 
 /** The large review view: compare a photo's versions with the original and keep the ones you like. */
 export function Review({ album, photos, startId, picks, onTogglePick, onFinish, onChanged, onClose }: Props) {
   // Jobs changed here (kept or discarded) before the album is read again.
   const [overrides, setOverrides] = useState<Record<string, Job | null>>({});
+  // Review the photos at the same stage as the one opened: those still to review, or the finished ones.
+  const [stage] = useState<Stage>(() => {
+    const start = photos.find((p) => p.id === startId);
+    return start ? stageOf(start) : "toReview";
+  });
   const graded = useMemo(
     () =>
       photos
         .map((p) => (p.id in overrides ? { ...p, job: overrides[p.id] } : p))
-        .filter(isGraded),
-    [photos, overrides],
+        .filter((p) => stageOf(p) === (stage === "toGrade" ? "toReview" : stage)),
+    [photos, overrides, stage],
   );
   const [currentId, setCurrentId] = useState(startId);
   const index = Math.max(0, graded.findIndex((p) => p.id === currentId));
@@ -263,7 +269,7 @@ export function Review({ album, photos, startId, picks, onTogglePick, onFinish, 
             Back to album
           </button>
         </div>
-        <p className={styles.empty}>No graded photos to review in this album.</p>
+        <p className={styles.empty}>Nothing left to review in this album.</p>
       </div>
     );
   }
@@ -289,7 +295,7 @@ export function Review({ album, photos, startId, picks, onTogglePick, onFinish, 
           <span className={styles.title}>
             <strong>{photo.id}</strong>
             <span className={styles.count}>
-              {index + 1} of {graded.length} graded
+              {index + 1} of {graded.length} {stage === "graded" ? "graded" : "to review"}
               {picked.size > 0 && ` · ${picked.size} ticked`}
             </span>
           </span>
