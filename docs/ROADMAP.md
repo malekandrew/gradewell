@@ -9,7 +9,7 @@ Each milestone ships as its own pull request.
 | 3 | Profiles | Profile picker in the toolbar, "Manage profiles…" editor: natural, vivid, adaptive, black and white, crop on or off, AI masks | Done |
 | 4 | Grading engine | Per-photo `.gradewell/<photo>/` workspace, Claude CLI in headless mode with the LightCraft MCP and bundled skills, queue with progress and cancel | Done |
 | 5 | Review and Keep | Large review view: instant switching between the original and every version, split, side by side with synced zoom, all versions at once, 100% zoom, Claude's notes, keyboard shortcuts; Keep with every option as a setting (replace, beside, export to folder; RAW handling, remove work files), discard | Done |
-| 6 | Settings and polish | Settings window (Claude model, fix pass, Keep, culling, update checks), Mac menu bar and shortcuts, recovery for interrupted and failed grades, first-run tips | In review |
+| 6 | Settings and polish | Settings window (Claude model, fix pass, Keep, culling, update checks), Mac menu bar and shortcuts, recovery for interrupted and failed grades, first-run tips | Done |
 | 7 | Windows and Linux | Find LightCraft and the Claude CLI on each platform, Windows installer and Linux AppImage/deb from the same release, updater entries for each | Later |
 
 ## Maybe later
