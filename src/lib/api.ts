@@ -326,7 +326,7 @@ const preview = {
     return Array.from({ length: n }, (_, i) => {
       const name = `IMG_${4012 + i * 3}`;
       const image = i % 5 === 4 ? null : `${name}.JPG`;
-      return { id: name, raw: `${name}.CR3`, image, kind: image ? "CR3 + JPG" : "CR3", job: i < 4 ? previewJob(name, i) : null };
+      return { id: name, raw: `${name}.CR3`, image, kind: image ? "CR3 + JPG" : "CR3", job: i < 4 ? previewJob(name, i) : i === 6 ? previewFailed(name) : null };
     }).filter((p) => !previewRejected.has(`${id}/${p.id}`));
   },
 };
@@ -484,6 +484,10 @@ function previewJob(photoId: string, i: number): Job {
     kept: i === 2 ? [{ version: "natural", path: `${photoId}-natural.jpg`, replaced: false, at: 0 }] : [],
     workRemoved: false,
   };
+}
+
+function previewFailed(photoId: string): Job {
+  return { photoId, status: "failed", versions: [], photoType: "", diagnosis: "", notes: "", error: "Grading stopped when Gradewell closed. Grade it again to finish.", kept: [], workRemoved: false };
 }
 
 /** Each version's look, as a canvas filter, for the browser preview's stand-in images. */

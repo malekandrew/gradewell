@@ -37,6 +37,7 @@ interface Props {
   onSettings: (s: Settings) => void;
   /** The review view is open on top: leave the keyboard to it. */
   paused: boolean;
+  onOpenSetup: () => void;
 }
 
 const TAB = "gradewell.albumTab";
@@ -55,7 +56,7 @@ const EMPTY: Record<Tab, string> = {
 };
 
 /** One album: its header and a grid of its photos, read in place. */
-export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChooseProfile, onManageProfiles, grading, onReview, picks, onKeepTicked, marks, onMark, onClearMarks, settings, onSettings, paused }: Props) {
+export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChooseProfile, onManageProfiles, grading, onReview, picks, onKeepTicked, marks, onMark, onClearMarks, settings, onSettings, paused, onOpenSetup }: Props) {
   const count = photos.kind === "ready" ? photos.photos.length : null;
   const all = useMemo(() => (photos.kind === "ready" ? photos.photos : []), [photos]);
   const [tab, setTab] = useState<Tab>(() => (localStorage.getItem(`${TAB}.${album.id}`) as Tab) || "all");
@@ -222,6 +223,19 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
     selection.clear();
   };
 
+  // Photos whose last grading failed, offered again once the queue is idle.
+  const failedPhotos = useMemo(
+    () =>
+      all.filter((p) => (grading.statuses[`${album.id}/${p.id}`]?.status ?? p.job?.status) === "failed"),
+    [all, grading.statuses, album.id],
+  );
+  const failedKey = failedPhotos.map((p) => p.id).join(",");
+  const [failuresSeen, setFailuresSeen] = useState("");
+  const failure = failedPhotos.length > 0 && failuresSeen !== failedKey && !grading.progress?.running ? failedPhotos : null;
+  const firstError = failure && (grading.statuses[`${album.id}/${failure[0].id}`]?.error ?? failure[0].job?.error ?? null);
+  // Problems the setup check can explain and fix: sign-in, missing tools.
+  const needsSetup = !!firstError && /sign-in|setup check|not found|LightCraft is not running/i.test(firstError);
+
   const gradeAgain = async () => {
     const message = `Grade ${plural(selectedGraded.length)} again? Their current versions are replaced; anything you already kept stays.`;
     let ok = true;
@@ -362,6 +376,28 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
         <div className={styles.notice} role="status">
           {notice}
           <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss">
+            ×
+          </button>
+        </div>
+      )}
+
+      {failure && (
+        <div className={styles.failure} role="alert">
+          <span className={styles.failureText}>
+            <strong>
+              {failure.length === 1 ? `${failure[0].id} didn’t finish grading` : `${failure.length} photos didn’t finish grading`}
+            </strong>
+            {firstError && <span>{firstError}</span>}
+          </span>
+          {needsSetup && (
+            <button type="button" className="btn" onClick={onOpenSetup}>
+              Open setup check
+            </button>
+          )}
+          <button type="button" className="btn" onClick={() => gradeNow(failure.map((p) => p.id))} disabled={!profiles}>
+            Try again
+          </button>
+          <button type="button" className={styles.failureClose} onClick={() => setFailuresSeen(failedKey)} aria-label="Dismiss">
             ×
           </button>
         </div>

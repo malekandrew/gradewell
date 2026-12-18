@@ -175,6 +175,7 @@ export function Library({ report, update, onInstallUpdate, onCheckUpdates, onOpe
             settings={settings}
             onSettings={setSettings}
             paused={reviewing !== null || managing || summary || settingsOpen !== null}
+            onOpenSetup={onOpenSetup}
           />
         ) : (
           <div className={styles.empty}>
