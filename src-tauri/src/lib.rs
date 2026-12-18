@@ -51,10 +51,25 @@ fn list_albums(store: State<'_, AlbumStore>) -> Vec<Album> {
 
 /// Adds a folder as an album. Nothing is imported or copied.
 #[tauri::command]
-fn add_album(store: State<'_, AlbumStore>, path: String) -> Result<Album, String> {
-    store
+fn add_album(
+    app: tauri::AppHandle,
+    store: State<'_, AlbumStore>,
+    path: String,
+) -> Result<Album, String> {
+    let album = store
         .add(std::path::Path::new(&path))
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    allow_album(&app, &album.path);
+    Ok(album)
+}
+
+/// Lets the web view load an album's photos and graded versions at full
+/// size: the album folder itself (not its subfolders) and everything in
+/// its `.gradewell` work folder.
+fn allow_album(app: &tauri::AppHandle, folder: &std::path::Path) {
+    let scope = app.asset_protocol_scope();
+    let _ = scope.allow_directory(folder, false);
+    let _ = scope.allow_directory(folder.join(grade::workspace::DIR), true);
 }
 
 /// Forgets an album. Its folder and photos stay as they are.
@@ -73,13 +88,20 @@ async fn scan_album(store: State<'_, AlbumStore>, id: String) -> Result<Vec<scan
         .map_err(|e| e.to_string())
 }
 
-/// Returns the path of a cached thumbnail for a photo file inside an album.
+/// Returns the path of a cached image of a photo file inside an album:
+/// a grid thumbnail by default, a large preview (`size` 2560) for the
+/// review view, or the full-size file (`size` 0).
 #[tauri::command]
 async fn thumbnail(
     app: tauri::AppHandle,
     store: State<'_, AlbumStore>,
     path: String,
+    size: Option<u32>,
 ) -> Result<String, String> {
+    let size = size.unwrap_or(thumbs::SIZE);
+    if ![thumbs::SIZE, thumbs::PREVIEW, thumbs::FULL].contains(&size) {
+        return Err("unsupported image size".into());
+    }
     let src = std::path::PathBuf::from(&path);
     // Only make thumbnails for files inside a known album.
     let escapes = src
@@ -93,7 +115,7 @@ async fn thumbnail(
         .app_cache_dir()
         .map_err(|e| e.to_string())?
         .join("thumbs");
-    tauri::async_runtime::spawn_blocking(move || thumbs::thumbnail(&src, &cache))
+    tauri::async_runtime::spawn_blocking(move || thumbs::thumbnail(&src, &cache, size))
         .await
         .map_err(|e| e.to_string())?
         .map(|p| p.to_string_lossy().into_owned())
@@ -235,7 +257,11 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let data = app.path().app_data_dir()?;
-            app.manage(AlbumStore::open(data.join("albums.json")));
+            let albums = AlbumStore::open(data.join("albums.json"));
+            for album in albums.list() {
+                allow_album(app.handle(), &album.path);
+            }
+            app.manage(albums);
             app.manage(ProfileStore::open(data.join("profiles.json")));
             app.manage(SettingsStore::open(data.join("settings.json")));
             app.manage(grade::Queue::default());
