@@ -78,6 +78,27 @@ pub struct Job {
     pub finished_at: Option<u64>,
     #[serde(default)]
     pub cost_usd: Option<f64>,
+    /// Versions the user kept, and where they went.
+    #[serde(default)]
+    pub kept: Vec<Kept>,
+    /// The work copies and versions were removed after keeping; only the
+    /// notes remain.
+    #[serde(default)]
+    pub work_removed: bool,
+}
+
+/// One kept version.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Kept {
+    pub version: String,
+    /// Where the kept file now is.
+    pub path: PathBuf,
+    /// It took the original's place (Keep mode "replace").
+    #[serde(default)]
+    pub replaced: bool,
+    /// Seconds since the Unix epoch.
+    pub at: u64,
 }
 
 pub fn now() -> u64 {
@@ -203,6 +224,8 @@ mod tests {
             started_at: Some(2),
             finished_at: Some(3),
             cost_usd: None,
+            kept: vec![],
+            work_removed: false,
         };
         write_job(&dir, &job).unwrap();
         assert_eq!(read_job(&dir), Some(job));

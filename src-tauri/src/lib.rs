@@ -167,6 +167,54 @@ async fn grade_photos(
     Ok(())
 }
 
+/// Finds one photo of an album by id, scanning its folder.
+fn find_photo(
+    albums: &AlbumStore,
+    album_id: &str,
+    photo_id: &str,
+) -> Result<(Album, scan::Photo), String> {
+    let album = albums.get(album_id).map_err(|e| e.to_string())?;
+    let photo = scan::scan(&album.path)
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .find(|p| p.id == photo_id)
+        .ok_or("that photo is no longer in the album")?;
+    Ok((album, photo))
+}
+
+/// Keeps the chosen versions of a graded photo, as the Keep setting says.
+#[tauri::command]
+async fn keep_versions(
+    albums: State<'_, AlbumStore>,
+    settings: State<'_, SettingsStore>,
+    album_id: String,
+    photo_id: String,
+    versions: Vec<String>,
+) -> Result<grade::workspace::Job, String> {
+    let (album, photo) = find_photo(&albums, &album_id, &photo_id)?;
+    let keep = settings.get().keep;
+    tauri::async_runtime::spawn_blocking(move || {
+        grade::keep::keep(&album.path, &photo, &versions, &keep)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
+}
+
+/// Throws away a photo's grading work. Originals and kept files stay.
+#[tauri::command]
+async fn discard_grading(
+    albums: State<'_, AlbumStore>,
+    album_id: String,
+    photo_id: String,
+) -> Result<(), String> {
+    let album = albums.get(&album_id).map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || grade::keep::discard(&album.path, &photo_id))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
 /// Stops the photo being graded and clears the queue.
 #[tauri::command]
 fn cancel_grading(app: tauri::AppHandle, queue: State<'_, grade::Queue>) {
@@ -211,6 +259,8 @@ pub fn run() {
             get_settings,
             save_settings,
             grade_photos,
+            keep_versions,
+            discard_grading,
             cancel_grading,
             grading_state
         ])

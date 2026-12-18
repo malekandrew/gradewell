@@ -1,6 +1,7 @@
 //! The grading engine: a queue of photos, graded one at a time by a
 //! headless Claude run with LightCraft, each in its own work folder.
 
+pub mod keep;
 pub mod prompt;
 pub mod runner;
 pub mod stream;
@@ -163,6 +164,8 @@ fn new_job(photo_id: &str, profile: &Profile, status: JobStatus) -> Job {
         started_at: None,
         finished_at: None,
         cost_usd: None,
+        kept: vec![],
+        work_removed: false,
     }
 }
 
