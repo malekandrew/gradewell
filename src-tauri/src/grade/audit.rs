@@ -204,7 +204,13 @@ pub fn check(name: &str, version: &RgbImage, r: &Reference) -> Vec<Finding> {
             ),
         ));
     }
-    if v.crushed > o.crushed + 3.0 && v.crushed > o.crushed * 2.0 {
+    // Vivid's punch must keep detail, so it is held closer to the original.
+    let (crush_add, crush_mul) = if name == "vivid" {
+        (2.0, 1.5)
+    } else {
+        (3.0, 2.0)
+    };
+    if v.crushed > o.crushed + crush_add && v.crushed > o.crushed * crush_mul {
         out.push(finding(
             "crushed",
             format!(
@@ -242,11 +248,17 @@ pub fn check(name: &str, version: &RgbImage, r: &Reference) -> Vec<Finding> {
             (_, None) => (r.original_aligned.then_some(r.original), "the original"),
         };
         if let Some((b, s)) = base.and_then(|b| skin_pair(b, version)) {
+            // Vivid keeps natural's skin; a creative look may move it a little.
+            let (hue_limit, hot_limit) = if name == "vivid" {
+                (6.0, 1.2)
+            } else {
+                (10.0, 1.4)
+            };
             let mut hue = (s.2 - b.2).abs();
             if hue > 180.0 {
                 hue = 360.0 - hue;
             }
-            if hue > 10.0 {
+            if hue > hue_limit {
                 out.push(finding(
                     "skinHue",
                     format!("Skin tones shifted in hue by about {hue:.0}° compared with {label}."),
@@ -260,7 +272,7 @@ pub fn check(name: &str, version: &RgbImage, r: &Reference) -> Vec<Finding> {
                         (1.0 - s.1 / b.1) * 100.0
                     ),
                 ));
-            } else if s.1 > b.1 * 1.4 {
+            } else if s.1 > b.1 * hot_limit {
                 out.push(finding(
                     "skinHot",
                     format!(
@@ -413,6 +425,11 @@ mod tests {
         assert!(kinds(&k).contains(&"skinPale"), "{k:?}");
         assert!(k[0].text.contains("the natural version"));
         assert!(check("adaptive", &natural, &r).is_empty());
+        // A punchy vivid that pushes skin orange is caught, though the same
+        // shift passes on a creative look.
+        let orange = face(Rgb([232, 165, 122]));
+        assert!(kinds(&check("vivid", &orange, &r)).contains(&"skinHot"));
+        assert!(!kinds(&check("adaptive", &orange, &r)).contains(&"skinHot"));
         // Black and white has no skin colour to keep.
         assert!(check("bw", &teal, &r).is_empty());
         // Without people, skin isn't measured.
