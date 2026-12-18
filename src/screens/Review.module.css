@@ -97,3 +97,10 @@ kbd { font-family: var(--font-ui); font-size: 10px; min-width: 16px; padding: 1p
 .keepHow:hover span { color: var(--paper); }
 
 .kbdButton { color: var(--paper-dim); }
+.measured { margin-top: 6px; font-size: 12px; }
+.measured p { margin: 0 0 4px; padding-left: 16px; position: relative; }
+.measured p::before { position: absolute; left: 0; top: 0; }
+.measuredOk::before { content: "✓"; color: var(--steel-text); }
+.measuredFixed::before { content: "✓"; color: var(--copper); }
+.measuredWarn { color: var(--paper) !important; }
+.measuredWarn::before { content: "!"; color: var(--copper); font-weight: 700; }

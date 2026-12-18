@@ -82,6 +82,20 @@ export interface Version {
   review: string;
 }
 
+/** One thing Gradewell's measurement found in a version. */
+export interface Finding {
+  kind: string;
+  text: string;
+}
+
+/** Gradewell's measurement of each version against the original. */
+export interface Audit {
+  versions: { name: string; findings: Finding[]; fixed: Finding[] }[];
+  /** Claude was asked to fix what the first check found. */
+  fixPass: boolean;
+  note?: string | null;
+}
+
 export interface Job {
   photoId: string;
   status: JobStatus;
@@ -93,6 +107,7 @@ export interface Job {
   notes: string;
   /** The original file LightCraft graded: the RAW when there is one. */
   gradedFrom?: string | null;
+  audit?: Audit | null;
   error: string | null;
   /** Versions the user kept, and where they went. */
   kept: Kept[];
@@ -433,6 +448,14 @@ function previewJob(photoId: string, i: number): Job {
     diagnosis: "Low sun from the left, slightly underexposed, mild green cast in the shadows. The subject sits on the right third; the sky is close to clipping.",
     notes: "Kept the original crop.",
     gradedFrom: `${photoId}.CR3`,
+    audit: {
+      fixPass: i === 1,
+      versions: versions.map((x) => ({
+        name: x.name,
+        findings: i === 1 && x.name === "adaptive" ? [{ kind: "skinDark", text: "Skin is darker than in the natural version: 48% brightness, against 58%." }] : [],
+        fixed: i === 1 && x.name === "natural" ? [{ kind: "greyWhites", text: "Whites went grey: the brightest areas peak at 84% brightness, against 100% in the original." }] : [],
+      })),
+    },
     error: null,
     kept: i === 2 ? [{ version: "natural", path: `${photoId}-natural.jpg`, replaced: false, at: 0 }] : [],
     workRemoved: false,
