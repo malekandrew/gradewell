@@ -33,9 +33,9 @@ pub fn build(template: &str, profile: &Profile, photo: &Path, workdir: &Path) ->
         "not allowed. Keep the full frame exactly as shot; do not call `crop`, and leave geometry and upright corrections off."
     };
     let masks = if profile.ai_masks {
-        "use AI sky and subject masks where they help. If the AI masking model is not installed, fall back to LightCraft's built-in masks and say so in the notes."
+        "use AI sky and subject masks where they help. If the AI masking model is not installed or a mask comes out rough, don't fake it with radial masks around the subject: use the safer local tools below or leave that change out, and say so in the notes."
     } else {
-        "use only LightCraft's built-in masks (linear, radial, luminance range). Do not use AI subject or sky masks."
+        "use only LightCraft's built-in masks (linear gradients, luminance and colour ranges, and radial masks only as described below). Do not use AI subject or sky masks."
     };
     template
         .replace("{{photo}}", &photo.display().to_string())
