@@ -7,6 +7,7 @@ mod grade;
 mod hash;
 mod profiles;
 mod scan;
+mod settings;
 mod setup;
 mod thumbs;
 mod tools;
@@ -16,6 +17,7 @@ use tauri::{Manager, State};
 
 use albums::{Album, AlbumStore};
 use profiles::{Profile, ProfileList, ProfileStore};
+use settings::{Settings, SettingsStore};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -120,6 +122,17 @@ fn set_active_profile(store: State<'_, ProfileStore>, id: String) -> Result<(), 
     store.set_active(&id).map_err(|e| e.to_string())
 }
 
+/// The app settings, such as what Keep does.
+#[tauri::command]
+fn get_settings(store: State<'_, SettingsStore>) -> Settings {
+    store.get()
+}
+
+#[tauri::command]
+fn save_settings(store: State<'_, SettingsStore>, settings: Settings) -> Result<Settings, String> {
+    store.save(settings).map_err(|e| e.to_string())
+}
+
 /// Queues photos for grading with the chosen profile.
 #[tauri::command]
 async fn grade_photos(
@@ -176,6 +189,7 @@ pub fn run() {
             let data = app.path().app_data_dir()?;
             app.manage(AlbumStore::open(data.join("albums.json")));
             app.manage(ProfileStore::open(data.join("profiles.json")));
+            app.manage(SettingsStore::open(data.join("settings.json")));
             app.manage(grade::Queue::default());
             #[cfg(desktop)]
             app.handle()
@@ -194,6 +208,8 @@ pub fn run() {
             save_profile,
             delete_profile,
             set_active_profile,
+            get_settings,
+            save_settings,
             grade_photos,
             cancel_grading,
             grading_state
