@@ -206,11 +206,15 @@ export interface KeepSettings {
   removeWork: boolean;
 }
 
+export type RejectMode = "trash" | "folder";
+
 export interface Settings {
   keep: KeepSettings;
+  /** Where rejected photos go when culling: the Trash, or a Rejected folder in the album. */
+  reject: { mode: RejectMode };
 }
 
-let previewSettings: Settings = { keep: { mode: "beside", folder: null, moveRaw: false, removeWork: false } };
+let previewSettings: Settings = { keep: { mode: "beside", folder: null, moveRaw: false, removeWork: false }, reject: { mode: "trash" } };
 
 export async function getSettings(): Promise<Settings> {
   if (!inApp) return structuredClone(previewSettings);
@@ -264,6 +268,16 @@ export async function keepVersions(albumId: string, photo: Photo, versions: stri
   return invoke<Job>("keep_versions", { albumId, photoId: photo.id, versions });
 }
 
+/** Culling: moves photos (RAW and JPEG) to the Trash or the Rejected folder. */
+export async function rejectPhotos(albumId: string, photoIds: string[]): Promise<{ photoId: string; error: string | null }[]> {
+  if (!inApp) {
+    photoIds.forEach((id) => previewRejected.add(`${albumId}/${id}`));
+    return photoIds.map((photoId) => ({ photoId, error: null }));
+  }
+  return invoke("reject_photos", { albumId, photoIds });
+}
+const previewRejected = new Set<string>();
+
 /** Throws away a photo's grading work. Originals and kept files stay. */
 export async function discardGrading(albumId: string, photoId: string): Promise<void> {
   if (!inApp) return;
@@ -282,7 +296,7 @@ const preview = {
       const name = `IMG_${4012 + i * 3}`;
       const image = i % 5 === 4 ? null : `${name}.JPG`;
       return { id: name, raw: `${name}.CR3`, image, kind: image ? "CR3 + JPG" : "CR3", job: i < 4 ? previewJob(name, i) : null };
-    });
+    }).filter((p) => !previewRejected.has(`${id}/${p.id}`));
   },
 };
 
