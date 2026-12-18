@@ -91,6 +91,8 @@ export interface Job {
   /** What Claude saw before editing: purpose, light, problems. */
   diagnosis: string;
   notes: string;
+  /** The original file LightCraft graded: the RAW when there is one. */
+  gradedFrom?: string | null;
   error: string | null;
   /** Versions the user kept, and where they went. */
   kept: Kept[];
@@ -427,7 +429,8 @@ function previewJob(photoId: string, i: number): Job {
     versions,
     photoType: i % 2 ? "Street portrait, one person, late afternoon" : "Cityscape at golden hour",
     diagnosis: "Low sun from the left, slightly underexposed, mild green cast in the shadows. The subject sits on the right third; the sky is close to clipping.",
-    notes: "Graded from the RAW. Kept the original crop.",
+    notes: "Kept the original crop.",
+    gradedFrom: `${photoId}.CR3`,
     error: null,
     kept: i === 2 ? [{ version: "natural", path: `${photoId}-natural.jpg`, replaced: false, at: 0 }] : [],
     workRemoved: false,

@@ -429,6 +429,7 @@ export function Review({ album, photos, startId, picks, onTogglePick, onFinish, 
           <aside className={styles.info} aria-label="Claude's notes">
             <h2>Claude’s notes</h2>
             {job.photoType && <p className={styles.type}>{job.photoType}</p>}
+            {job.gradedFrom && <p className={styles.source}>Graded from {job.gradedFrom}</p>}
             {job.diagnosis && (
               <section>
                 <h3>What Claude saw</h3>

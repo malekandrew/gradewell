@@ -159,6 +159,7 @@ fn new_job(photo_id: &str, profile: &Profile, status: JobStatus) -> Job {
         photo_type: String::new(),
         diagnosis: String::new(),
         notes: String::new(),
+        graded_from: None,
         error: None,
         queued_at: workspace::now(),
         started_at: None,
@@ -229,6 +230,13 @@ fn worker(app: AppHandle) {
 fn grade_one(app: &AppHandle, queue: &Queue, task: &Task) -> (JobStatus, Option<String>) {
     let mut job = new_job(&task.photo.id, &task.profile, JobStatus::Running);
     job.started_at = Some(workspace::now());
+    job.graded_from = task
+        .photo
+        .raw
+        .as_ref()
+        .or(task.photo.image.as_ref())
+        .and_then(|p| p.file_name())
+        .map(|n| n.to_string_lossy().into_owned());
     let dir = workspace::photo_dir(&task.album.path, &task.photo.id);
     let progress = |step: Option<String>| {
         let st = queue.state.lock().expect("queue lock");
@@ -268,7 +276,10 @@ fn grade_one(app: &AppHandle, queue: &Queue, task: &Task) -> (JobStatus, Option<
             notes: outcome.final_text,
             ..Default::default()
         });
-        let _ = std::fs::write(dir.join("notes.md"), notes_markdown(&summary, &versions));
+        let _ = std::fs::write(
+            dir.join("notes.md"),
+            notes_markdown(&summary, &versions, job.graded_from.as_deref()),
+        );
         Ok((versions, summary, outcome.cost_usd))
     })();
 
@@ -329,10 +340,17 @@ pub fn collect_versions(
 }
 
 /// Claude's read of the photo, each version and its own check, as Markdown.
-pub fn notes_markdown(summary: &stream::Summary, versions: &[Version]) -> String {
+pub fn notes_markdown(
+    summary: &stream::Summary,
+    versions: &[Version],
+    graded_from: Option<&str>,
+) -> String {
     let mut out = String::new();
     if !summary.photo_type.is_empty() {
         out += &format!("# {}\n\n", summary.photo_type);
+    }
+    if let Some(file) = graded_from {
+        out += &format!("Graded from {file}\n\n");
     }
     if !summary.diagnosis.is_empty() {
         out += &format!("## What Claude saw\n\n{}\n\n", summary.diagnosis);
@@ -388,8 +406,9 @@ mod tests {
             r#"{"photoType":"Street, couple","diagnosis":"Flat light, clashing colours.","versions":[{"name":"adaptive","file":"adaptive.jpg","summary":"Black and white","changes":["B&W mix"],"review":"Faces were grey; lifted orange. 2 passes."}],"notes":"Good moment."}"#,
         )
         .unwrap();
-        let md = notes_markdown(&summary, &summary.versions);
+        let md = notes_markdown(&summary, &summary.versions, Some("IMG_1.CR3"));
         assert!(md.starts_with("# Street, couple"));
+        assert!(md.contains("Graded from IMG_1.CR3"));
         assert!(md.contains("## What Claude saw\n\nFlat light, clashing colours."));
         assert!(md.contains("- B&W mix"));
         assert!(md.contains("Check: Faces were grey; lifted orange. 2 passes."));

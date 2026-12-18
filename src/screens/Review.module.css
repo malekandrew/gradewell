@@ -69,6 +69,7 @@
 .info ul { margin: 0 0 6px; padding-left: 18px; color: var(--paper-dim); line-height: 1.5; }
 .infoOn h3 button { color: var(--copper); }
 .type { font-size: 14px; color: var(--paper) !important; font-weight: 500; }
+.source { font-size: 12px; margin-top: -6px; }
 .check { font-size: 12px; color: var(--fog) !important; }
 .notes { white-space: pre-wrap; }
 .paths { list-style: none; padding: 0 !important; font-size: 12px; }

@@ -4,7 +4,7 @@
 //! ```text
 //! .gradewell/IMG_4021/
 //!   job.json        status, profile used, versions made, timings
-//!   source/         clones of the original files that LightCraft edits
+//!   source/         a clone of the file LightCraft grades (the RAW if any)
 //!   natural.jpg     one file per version
 //!   vivid.jpg
 //!   adaptive.jpg
@@ -68,6 +68,9 @@ pub struct Job {
     pub diagnosis: String,
     #[serde(default)]
     pub notes: String,
+    /// The original file LightCraft graded: the RAW when there is one.
+    #[serde(default)]
+    pub graded_from: Option<String>,
     #[serde(default)]
     pub error: Option<String>,
     /// Seconds since the Unix epoch.
@@ -131,28 +134,39 @@ fn sanitize(id: &str) -> String {
     }
 }
 
-/// Creates the work folder and clones the photo's files into `source/`.
-/// Returns the clone of the file LightCraft should edit (the RAW when there
-/// is one) and the folder.
+/// Creates the work folder and clones the one file LightCraft grades into
+/// `source/`: the RAW when the photo has one, the JPEG (or other image) only
+/// when it is the photo's only file. LightCraft imports everything in
+/// `source/`, so anything else left there from an earlier grade is removed.
+/// Returns the clone and the folder.
 pub fn prepare(album: &Path, photo: &Photo) -> std::io::Result<(PathBuf, PathBuf)> {
     let dir = photo_dir(album, &photo.id);
     let source = dir.join(SOURCE);
     std::fs::create_dir_all(&source)?;
-    let mut edit = None;
-    for original in [&photo.raw, &photo.image].into_iter().flatten() {
-        let name = original.file_name().ok_or_else(|| {
-            std::io::Error::new(std::io::ErrorKind::InvalidInput, "photo has no file name")
+    let original =
+        photo.raw.as_ref().or(photo.image.as_ref()).ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::NotFound, "photo has no files")
         })?;
-        let clone = source.join(name);
-        if !clone.exists() {
-            // On APFS, std::fs::copy makes a copy-on-write clone.
-            std::fs::copy(original, &clone)?;
+    let name = original.file_name().ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, "photo has no file name")
+    })?;
+    for entry in std::fs::read_dir(&source)? {
+        let entry = entry?;
+        if entry.file_name() != name {
+            let path = entry.path();
+            if path.is_dir() {
+                std::fs::remove_dir_all(&path)?;
+            } else {
+                std::fs::remove_file(&path)?;
+            }
         }
-        edit.get_or_insert(clone);
     }
-    let edit = edit
-        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "photo has no files"))?;
-    Ok((edit, dir))
+    let clone = source.join(name);
+    if !clone.exists() {
+        // On APFS, std::fs::copy makes a copy-on-write clone.
+        std::fs::copy(original, &clone)?;
+    }
+    Ok((clone, dir))
 }
 
 pub fn write_job(dir: &Path, job: &Job) -> std::io::Result<()> {
@@ -181,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn prepares_clones_and_leaves_originals_alone() {
+    fn prepares_only_the_raw_and_leaves_originals_alone() {
         let album = tempdir("prep");
         std::fs::write(album.join("IMG_1.CR3"), b"raw").unwrap();
         std::fs::write(album.join("IMG_1.JPG"), b"jpg").unwrap();
@@ -195,10 +209,33 @@ mod tests {
         let (edit, dir) = prepare(&album, &photo).unwrap();
         assert_eq!(dir, album.join(".gradewell/IMG_1"));
         assert_eq!(edit, dir.join("source/IMG_1.CR3"));
-        assert!(dir.join("source/IMG_1.JPG").is_file());
+        assert!(!dir.join("source/IMG_1.JPG").exists());
         assert_eq!(std::fs::read(album.join("IMG_1.CR3")).unwrap(), b"raw");
-        // Preparing again is harmless.
+        assert!(album.join("IMG_1.JPG").is_file());
+        // A JPEG clone left by an earlier grade is cleared away.
+        std::fs::write(dir.join("source/IMG_1.JPG"), b"jpg").unwrap();
         prepare(&album, &photo).unwrap();
+        let left: Vec<_> = std::fs::read_dir(dir.join("source"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(left, vec![std::ffi::OsString::from("IMG_1.CR3")]);
+        std::fs::remove_dir_all(&album).unwrap();
+    }
+
+    #[test]
+    fn prepares_the_jpeg_when_it_is_the_only_file() {
+        let album = tempdir("prep-jpg");
+        std::fs::write(album.join("IMG_2.JPG"), b"jpg").unwrap();
+        let photo = Photo {
+            id: "IMG_2".into(),
+            raw: None,
+            image: Some(album.join("IMG_2.JPG")),
+            kind: "JPG".into(),
+            job: None,
+        };
+        let (edit, dir) = prepare(&album, &photo).unwrap();
+        assert_eq!(edit, dir.join("source/IMG_2.JPG"));
         std::fs::remove_dir_all(&album).unwrap();
     }
 
@@ -219,6 +256,7 @@ mod tests {
             photo_type: "Street, couple on steps".into(),
             diagnosis: "Flat overcast light.".into(),
             notes: "Fine light.".into(),
+            graded_from: Some("IMG_1.CR3".into()),
             error: None,
             queued_at: 1,
             started_at: Some(2),

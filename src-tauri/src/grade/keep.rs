@@ -209,6 +209,7 @@ mod tests {
             photo_type: String::new(),
             diagnosis: String::new(),
             notes: "n".into(),
+            graded_from: None,
             error: None,
             queued_at: 0,
             started_at: None,
