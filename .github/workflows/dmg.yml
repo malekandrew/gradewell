@@ -1,0 +1,53 @@
+name: DMG
+
+# Builds a test DMG when its layout changes, checks that the window layout
+# made it in, and uploads the DMG so it can be opened and looked at.
+
+on:
+  pull_request:
+    paths:
+      - src-tauri/dmg/**
+      - src-tauri/tauri.conf.json
+      - scripts/make-dmg-background.py
+      - .github/workflows/dmg.yml
+  workflow_dispatch:
+
+concurrency:
+  group: dmg-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dmg:
+    name: DMG layout
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Build the DMG (this Mac's architecture, no updater bundle)
+        run: npx tauri build --bundles dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        env:
+          TAURI_BUNDLER_DMG_IGNORE_CI: "true"
+      - name: Check the window layout is inside
+        run: |
+          dmg=$(ls src-tauri/target/release/bundle/dmg/*.dmg)
+          echo "Built $dmg"
+          mnt=$(mktemp -d)
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mnt"
+          ls -la "$mnt"
+          test -f "$mnt/.DS_Store" || { echo "::error::No .DS_Store: the Finder layout was not written"; exit 1; }
+          ls "$mnt/.background" | grep -q background.png || { echo "::error::No background image in the DMG"; exit 1; }
+          test -L "$mnt/Applications" || { echo "::error::No Applications shortcut"; exit 1; }
+          hdiutil detach "$mnt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gradewell-test-dmg
+          path: src-tauri/target/release/bundle/dmg/*.dmg
+          retention-days: 7
