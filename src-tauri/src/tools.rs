@@ -129,8 +129,38 @@ pub fn run_with_timeout(cmd: &mut Command, limit: Duration) -> Result<Output, Ru
 
 /// A `Command` for `program` with the login shell's `PATH`, so tools that
 /// `claude` itself spawns (node, MCP servers) are found too.
+/// What to tell the user when the Claude CLI's sign-in has expired.
+pub const SIGN_IN_AGAIN: &str =
+    "Your Claude sign-in has expired. Run `claude auth login` in Terminal, then try again.";
+
+/// Whether a Claude CLI error is about its sign-in (expired, revoked or missing).
+pub fn is_auth_error(text: &str) -> bool {
+    let t = text.to_lowercase();
+    [
+        "claude auth login",
+        "failed to authenticate",
+        "not logged in",
+        "please run /login",
+        "oauth token has expired",
+        "invalid api key",
+    ]
+    .iter()
+    .any(|needle| t.contains(needle))
+}
+
 pub fn command(program: &Path) -> Command {
     let mut c = Command::new(program);
     c.env("PATH", login_shell_path());
     c
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spots_expired_sign_in() {
+        assert!(is_auth_error("Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again"));
+        assert!(!is_auth_error("LightCraft is not running"));
+    }
 }

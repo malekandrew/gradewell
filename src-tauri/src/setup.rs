@@ -100,11 +100,23 @@ fn check_claude() -> Check {
         Ok(out) => {
             let auth = parse_auth_status(&out.stdout, out.success);
             match auth {
-                Auth::Subscription => base(
-                    Status::Ready,
-                    format!("Signed in with your Claude subscription · {version}"),
-                    None,
-                ),
+                Auth::Subscription => match ping(&bin) {
+                    Ping::Ok => base(
+                        Status::Ready,
+                        format!("Signed in with your Claude subscription · {version}"),
+                        None,
+                    ),
+                    Ping::Expired => base(
+                        Status::Missing,
+                        format!("Your Claude sign-in has expired · {version}"),
+                        Some("Run `claude auth login` in Terminal, then run the check again."),
+                    ),
+                    Ping::Failed(e) => base(
+                        Status::Warning,
+                        format!("Signed in, but a test request failed: {e} · {version}"),
+                        Some("Run `claude -p hello` in Terminal to see what is wrong."),
+                    ),
+                },
                 Auth::ApiKey => base(
                     Status::Warning,
                     format!(
@@ -131,6 +143,59 @@ fn check_claude() -> Check {
             format!("Installed ({version}), but the sign-in check failed: {e}"),
             Some("Run `claude auth status` in Terminal to see what is wrong."),
         ),
+    }
+}
+
+enum Ping {
+    Ok,
+    Expired,
+    Failed(String),
+}
+
+/// `claude auth status` still says "logged in" after a subscription login
+/// has expired, so send one tiny request to be sure it really works.
+fn ping(bin: &Path) -> Ping {
+    let out = tools::run_with_timeout(
+        tools::command(bin).args([
+            "-p",
+            "Reply with the single word OK.",
+            "--model",
+            "haiku",
+            "--tools",
+            "",
+            "--strict-mcp-config",
+            "--output-format",
+            "json",
+        ]),
+        Duration::from_secs(60),
+    );
+    match out {
+        Ok(o) => ping_result(&o.stdout, o.success),
+        Err(e) => Ping::Failed(e.to_string()),
+    }
+}
+
+fn ping_result(stdout: &str, success: bool) -> Ping {
+    let v: Option<Value> = serde_json::from_str(stdout.trim()).ok();
+    let is_error = v
+        .as_ref()
+        .and_then(|v| v.get("is_error"))
+        .and_then(Value::as_bool)
+        .unwrap_or(!success);
+    let text = v
+        .as_ref()
+        .and_then(|v| v.get("result"))
+        .and_then(Value::as_str)
+        .unwrap_or(stdout)
+        .trim()
+        .to_string();
+    if !is_error && success {
+        Ping::Ok
+    } else if tools::is_auth_error(&text) {
+        Ping::Expired
+    } else {
+        let first = text.lines().next().unwrap_or("no answer").to_string();
+        Ping::Failed(first)
     }
 }
 
@@ -434,6 +499,15 @@ mod tests {
         let cli = fake_server("mcp-silent", "sleep 5");
         let err = probe_mcp(&cli, &std::env::temp_dir(), Duration::from_secs(1)).unwrap_err();
         assert_eq!(err, "no answer within 1 seconds");
+    }
+
+    #[test]
+    fn ping_sees_an_expired_login() {
+        let out = r#"{"type":"result","is_error":true,"result":"Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again"}"#;
+        assert!(matches!(ping_result(out, false), Ping::Expired));
+        let ok = r#"{"type":"result","is_error":false,"result":"OK"}"#;
+        assert!(matches!(ping_result(ok, true), Ping::Ok));
+        assert!(matches!(ping_result("", false), Ping::Failed(_)));
     }
 
     #[test]
