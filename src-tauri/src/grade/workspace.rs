@@ -47,6 +47,9 @@ pub struct Version {
     /// The changes that mattered most, such as "Exposure +0.35".
     #[serde(default)]
     pub changes: Vec<String>,
+    /// What Claude's own check of the render found, and what it fixed.
+    #[serde(default)]
+    pub review: String,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -57,6 +60,12 @@ pub struct Job {
     pub profile: Profile,
     #[serde(default)]
     pub versions: Vec<Version>,
+    /// The type and main subject, as Claude read them.
+    #[serde(default)]
+    pub photo_type: String,
+    /// What Claude saw before editing: purpose, light, problems.
+    #[serde(default)]
+    pub diagnosis: String,
     #[serde(default)]
     pub notes: String,
     #[serde(default)]
@@ -181,7 +190,10 @@ mod tests {
                 file: "natural.jpg".into(),
                 summary: "Balanced".into(),
                 changes: vec!["Exposure +0.2".into()],
+                review: "Whites were grey; raised them. 2 passes.".into(),
             }],
+            photo_type: "Street, couple on steps".into(),
+            diagnosis: "Flat overcast light.".into(),
             notes: "Fine light.".into(),
             error: None,
             queued_at: 1,

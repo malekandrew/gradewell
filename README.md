@@ -2,22 +2,63 @@
 
 <h1 align="center">Gradewell</h1>
 
-<p align="center">Point it at a folder of photos and let Claude grade them in LightCraft.</p>
+<p align="center">Photo grading that looks at each photo first. No presets.</p>
 
 ---
 
-Gradewell is a small macOS app that grades whole folders of photos for you. It drives
-LightCraft through its MCP server and uses Claude, through the
-Claude CLI you already have, to read each photo and build finished edits: a natural
-version, a stronger look, and an adaptive version chosen for that photo.
+Gradewell is a small macOS app that grades whole folders of photos in LightCraft. It
+doesn't stamp the same preset on every shot. Claude looks at each photo, works out what
+it is and what it's for, grades it to suit, and then checks its own result before you
+see it.
+
+## Why not just use presets?
+
+A preset does the same thing to every photo, whatever is in it. The same warm look that
+flatters a sunset turns skin orange in a portrait and makes food look strange. A
+preset can't tell a dark coat from a dark sky.
+
+Gradewell grades each photo by itself:
+
+1. **It looks first.** Before any slider moves, Claude reads the photo: whether it's a
+   portrait, a street scene, food, a landscape or a product, where the subject is, what
+   the light is doing and what's wrong with it. Each photo gets a goal of its own: a
+   portrait should flatter the person, food should look appetizing, a product should
+   keep its true colour and a landscape should have depth.
+2. **It grades from what it saw.** Claude decides what each photo needs: more punch
+   or more warmth, more contrast or gentler light, and what must not be lost. Every
+   adjustment comes from that:
+   - **Portraits:** skin tones and face detail come first. Faces stay healthy and
+     detailed, never crushed into shadow, and every other change is judged by what it
+     does to the face.
+   - **Landscapes:** with no skin to protect, the work goes into the land and sky:
+     their colours, depth and separation.
+   - **Dramatic shots:** hard light, storms and deep shadows stay dramatic. Gradewell
+     leans into the drama instead of flattening it into an evenly lit file.
+   - **Soft scenes:** gentle light stays gentle, without punch the photo doesn't want.
+   - **Food and products:** colours stay true and appetizing, never filtered.
+3. **It checks its own work.** Claude renders each result and compares it with the
+   original. It looks at the subject, skin tones, whites and blacks, clipped
+   highlights, halos and crushed shadows. It also checks whether the edit came out duller
+   than the camera's file. When something fails, it fixes the settings and looks again,
+   up to three times, before it exports.
+4. **It picks a creative look for each photo.** Besides a clean natural version, you can
+   ask for an adaptive version. Claude picks that treatment from what is in the
+   frame. It might choose black and white when the colours clash but the moment is
+   strong, low-key when the light is directional, or a warm grade when the scene already
+   glows. It writes down why.
+
+For every photo you get the versions plus Claude's notes: what it saw, what it changed,
+and what its check found and fixed.
+
+## What else it does
 
 - **No account and no API key.** Gradewell runs the Claude CLI on your Mac, so grading
   uses your own Claude subscription.
 - **Nothing is imported.** An album is just a folder. Gradewell reads the photos where
   they are and keeps its work in a hidden `.gradewell` folder beside them, one subfolder
-  per photo, until you keep a version.
-- **Profiles.** Choose which versions to make, whether cropping is allowed and whether AI
-  masks are used, and save that as a profile.
+  per photo. Your originals are never edited.
+- **Profiles.** Choose which versions to make (natural, strong, adaptive), whether
+  cropping is allowed and whether AI masks are used, and save that as a profile.
 - **You decide what Keep does.** Replace the original, save beside it, or export
   elsewhere: every option is a setting.
 

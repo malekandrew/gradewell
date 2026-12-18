@@ -78,12 +78,18 @@ export interface Version {
   file: string;
   summary: string;
   changes: string[];
+  /** What Claude's own check of the render found, and what it fixed. */
+  review: string;
 }
 
 export interface Job {
   photoId: string;
   status: JobStatus;
   versions: Version[];
+  /** The type and main subject, as Claude read them. */
+  photoType: string;
+  /** What Claude saw before editing: purpose, light, problems. */
+  diagnosis: string;
   notes: string;
   error: string | null;
 }

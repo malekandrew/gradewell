@@ -155,6 +155,8 @@ fn new_job(photo_id: &str, profile: &Profile, status: JobStatus) -> Job {
         status,
         profile: profile.clone(),
         versions: vec![],
+        photo_type: String::new(),
+        diagnosis: String::new(),
         notes: String::new(),
         error: None,
         queued_at: workspace::now(),
@@ -234,7 +236,7 @@ fn grade_one(app: &AppHandle, queue: &Queue, task: &Task) -> (JobStatus, Option<
         }
     };
 
-    let result = (|| -> Result<(Vec<Version>, String, Option<f64>), String> {
+    let result = (|| -> Result<(Vec<Version>, stream::Summary, Option<f64>), String> {
         let (edit, dir) = workspace::prepare(&task.album.path, &task.photo)
             .map_err(|e| format!("could not prepare the work folder: {e}"))?;
         let _ = workspace::write_job(&dir, &job);
@@ -254,20 +256,22 @@ fn grade_one(app: &AppHandle, queue: &Queue, task: &Task) -> (JobStatus, Option<
         if versions.is_empty() {
             return Err("Claude finished, but no versions were exported".into());
         }
-        let notes = outcome
-            .summary
-            .map(|s| s.notes)
-            .unwrap_or(outcome.final_text);
-        let _ = std::fs::write(dir.join("notes.md"), &notes);
-        Ok((versions, notes, outcome.cost_usd))
+        let summary = outcome.summary.unwrap_or_else(|| stream::Summary {
+            notes: outcome.final_text,
+            ..Default::default()
+        });
+        let _ = std::fs::write(dir.join("notes.md"), notes_markdown(&summary, &versions));
+        Ok((versions, summary, outcome.cost_usd))
     })();
 
     job.finished_at = Some(workspace::now());
     let status = match result {
-        Ok((versions, notes, cost)) => {
+        Ok((versions, summary, cost)) => {
             job.status = JobStatus::Done;
             job.versions = versions;
-            job.notes = notes;
+            job.photo_type = summary.photo_type;
+            job.diagnosis = summary.diagnosis;
+            job.notes = summary.notes;
             job.cost_usd = cost;
             (JobStatus::Done, None)
         }
@@ -305,9 +309,40 @@ pub fn collect_versions(
                 file,
                 summary: described.map(|v| v.summary.clone()).unwrap_or_default(),
                 changes: described.map(|v| v.changes.clone()).unwrap_or_default(),
+                review: described.map(|v| v.review.clone()).unwrap_or_default(),
             })
         })
         .collect()
+}
+
+/// Claude's read of the photo, each version and its own check, as Markdown.
+pub fn notes_markdown(summary: &stream::Summary, versions: &[Version]) -> String {
+    let mut out = String::new();
+    if !summary.photo_type.is_empty() {
+        out += &format!("# {}\n\n", summary.photo_type);
+    }
+    if !summary.diagnosis.is_empty() {
+        out += &format!("## What Claude saw\n\n{}\n\n", summary.diagnosis);
+    }
+    for v in versions {
+        out += &format!("## {} ({})\n\n", v.name, v.file);
+        if !v.summary.is_empty() {
+            out += &format!("{}\n\n", v.summary);
+        }
+        for c in &v.changes {
+            out += &format!("- {c}\n");
+        }
+        if !v.changes.is_empty() {
+            out += "\n";
+        }
+        if !v.review.is_empty() {
+            out += &format!("Check: {}\n\n", v.review);
+        }
+    }
+    if !summary.notes.is_empty() {
+        out += &format!("## Notes\n\n{}\n", summary.notes);
+    }
+    out
 }
 
 fn skills_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -333,6 +368,20 @@ fn find_tools(app: &AppHandle) -> Result<runner::Tools, String> {
 mod tests {
     use super::*;
     use crate::profiles::starter_profiles;
+
+    #[test]
+    fn notes_keep_the_diagnosis_and_checks() {
+        let summary = stream::parse_summary(
+            r#"{"photoType":"Street, couple","diagnosis":"Flat light, clashing colours.","versions":[{"name":"adaptive","file":"adaptive.jpg","summary":"Black and white","changes":["B&W mix"],"review":"Faces were grey; lifted orange. 2 passes."}],"notes":"Good moment."}"#,
+        )
+        .unwrap();
+        let md = notes_markdown(&summary, &summary.versions);
+        assert!(md.starts_with("# Street, couple"));
+        assert!(md.contains("## What Claude saw\n\nFlat light, clashing colours."));
+        assert!(md.contains("- B&W mix"));
+        assert!(md.contains("Check: Faces were grey; lifted orange. 2 passes."));
+        assert!(md.ends_with("## Notes\n\nGood moment.\n"));
+    }
 
     #[test]
     fn only_versions_on_disk_count() {
