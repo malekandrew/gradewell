@@ -87,6 +87,11 @@ and what its check found and fixed.
   for review and what is graded (a version kept), with counts.
 - **You decide what Keep does.** Save beside the original, replace it (the original
   moves to an `Originals` folder), or export to a folder: every option is a setting.
+- **A proper Mac app.** Settings (⌘,) hold the Claude model (your CLI's default, Opus
+  or Sonnet), whether measured problems go back to Claude, Keep and culling choices,
+  and update checks. The menu bar has Add Album (⌘O), Refresh (⌘R) and Keyboard
+  Shortcuts (⌘/). A grade cut off by quitting is marked failed with a Try again button,
+  and an expired Claude sign-in points you to the setup check.
 
 > Gradewell is early. See the [roadmap](docs/ROADMAP.md) for what works today.
 
