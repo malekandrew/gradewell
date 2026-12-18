@@ -126,7 +126,7 @@ export function KeepSummary({ album, photos, picks, onSetPicks, onClearPicks, se
     setRunning(true);
     setError(null);
     try {
-      const saved = await saveSettings({ ...(settings ?? { keep }), keep });
+      const saved = await saveSettings({ ...(settings ?? { keep, reject: { mode: "trash" } }), keep });
       onSettings(saved);
     } catch (e) {
       setError(String(e));
