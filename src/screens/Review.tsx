@@ -8,6 +8,7 @@ import {
   versionPath,
   VERSION_LABELS,
   type Album,
+  type Audit,
   type Job,
   type Photo,
   type Stage,
@@ -429,6 +430,7 @@ export function Review({ album, photos, startId, picks, onTogglePick, onFinish, 
           <aside className={styles.info} aria-label="Claude's notes">
             <h2>Claude’s notes</h2>
             {job.photoType && <p className={styles.type}>{job.photoType}</p>}
+            {job.gradedFrom && <p className={styles.source}>Graded from {job.gradedFrom}</p>}
             {job.diagnosis && (
               <section>
                 <h3>What Claude saw</h3>
@@ -452,8 +454,15 @@ export function Review({ album, photos, startId, picks, onTogglePick, onFinish, 
                   </ul>
                 )}
                 {v.review && <p className={styles.check}>Check: {v.review}</p>}
+                <Measured audit={job.audit} version={v.name} />
               </section>
             ))}
+            {job.audit?.note && (
+              <section>
+                <h3>Gradewell’s check</h3>
+                <p>{job.audit.note}</p>
+              </section>
+            )}
             {job.notes && (
               <section>
                 <h3>Notes</h3>
@@ -586,6 +595,29 @@ function SplitHandle({ at, onChange }: { at: number; onChange: (n: number) => vo
       }}
     >
       <span className={styles.splitGrip} aria-hidden="true" />
+    </div>
+  );
+}
+
+/** What Gradewell's own measurement found in one version. */
+function Measured({ audit, version }: { audit?: Audit | null; version: string }) {
+  const a = audit?.versions.find((v) => v.name === version);
+  if (!a) return null;
+  return (
+    <div className={styles.measured}>
+      {a.findings.length === 0 && (
+        <p className={styles.measuredOk}>Measured against the original: passed.</p>
+      )}
+      {a.fixed.map((f) => (
+        <p key={"fixed" + f.kind} className={styles.measuredFixed}>
+          Fixed: {f.text}
+        </p>
+      ))}
+      {a.findings.map((f) => (
+        <p key={f.kind} className={styles.measuredWarn}>
+          {f.text}
+        </p>
+      ))}
     </div>
   );
 }

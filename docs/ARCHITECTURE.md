@@ -117,8 +117,52 @@ claude -p "<task built from the profile>" \
 - Photos are graded one at a time from a queue. The stream is parsed into short steps
   ("Adjusting: white balance", "Exporting natural.jpg") that the album view shows live,
   and Cancel stops the running photo and clears the queue.
-- Claude ends with a JSON summary (photo type, versions, notes). Only versions whose
-  files exist on disk are recorded in `job.json`. A photo times out after 30 minutes.
+- Claude ends with a JSON summary (photo type, whether people are in the frame,
+  versions, notes). Only versions whose files exist on disk are recorded in
+  `job.json`. A photo times out after 30 minutes.
+
+### What LightCraft gets
+
+`source/` holds one clone: the RAW when the photo has one, otherwise its JPEG. LightCraft
+imports everything in that folder, so any other file left from an earlier grade is
+removed first. `job.json` records it as `gradedFrom`, and the review shows it.
+
+### Order of work
+
+`grade.md` follows a retoucher's order: read the photo (including 100% crops of the
+brightest and darkest areas, to see which hold detail), technical base, recovery only
+where detail exists, tone, colour and skin, clean local work, finishing. That finished
+grade is natural; vivid, adaptive and black and white start from its saved settings
+and add their look on top. Every version passes Claude's check (face crops against the
+original, whites, shadows, a 100% crop, visible masks) before export.
+
+Adaptive picks its look from the photo's own cues (colours, light, time of day,
+weather, mood) by matching them against the look families in
+`skills/prompts/looks.md`, each listed with the scenes it suits. Gradewell lists them in
+an order seeded by the photo id (`prompt::looks_for`), so no family gets the first slot
+every time; the version's summary names the family and the cues that chose it. Vivid
+keeps natural's skin hue, saturation and brightness and the subject's dark detail, and
+the measured check holds it closer (skin hue within 6°, saturation within 20% of
+natural).
+
+### Gradewell's measurement (`grade/audit.rs`)
+
+After the run, Gradewell measures each export at 1024 px against the camera's own file
+(its JPEG, or a `sips` preview of the RAW for RAW-only shots):
+
+| Finding | Rule |
+| --- | --- |
+| `clipping` | more of the frame blown to white (luma ≥ 250): +1 point and 1.5× the original |
+| `greyWhites` | original whites peak at ≥ 245 (99.5th percentile) but the version's at < 230 (< 215 for adaptive) |
+| `crushed` | more of the frame crushed to black (luma ≤ 4): +3 points and 2× the original |
+| `darker`, `flatter` | natural only: mean luma 12+ levels lower, or 15% less contrast |
+| `skinHue`, `skinPale`, `skinHot`, `skinDark` | with people in the frame, skin pixels (YCbCr range, ≥ 1% of the frame) compared at the same positions: looks against natural, natural against the original when uncropped; black and white skipped |
+
+If anything is found, the findings are sent back with `skills/prompts/fix.md` in one
+more run that resumes the same Claude session (`--resume <session id>`), so Claude still
+has its diagnosis and saved settings. The exports are measured again, and `job.json`
+keeps an `audit` with what was fixed and what is still flagged (Claude may keep a
+finding it chose on purpose and say why in the version's review).
 
 ## Skills and updates
 

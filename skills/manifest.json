@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "skills": [
     {
       "id": "photo-color-grading",
@@ -12,6 +12,16 @@
       "id": "grade",
       "path": "prompts/grade.md",
       "description": "The task Gradewell gives Claude for one photo; filled in from the profile."
+    },
+    {
+      "id": "looks",
+      "path": "prompts/looks.md",
+      "description": "The adaptive look families and the scenes each suits; Gradewell lists them in a different order for every photo."
+    },
+    {
+      "id": "fix",
+      "path": "prompts/fix.md",
+      "description": "The follow-up Gradewell sends when its own measurement of the exports finds a problem."
     }
   ]
 }

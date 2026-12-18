@@ -82,6 +82,20 @@ export interface Version {
   review: string;
 }
 
+/** One thing Gradewell's measurement found in a version. */
+export interface Finding {
+  kind: string;
+  text: string;
+}
+
+/** Gradewell's measurement of each version against the original. */
+export interface Audit {
+  versions: { name: string; findings: Finding[]; fixed: Finding[] }[];
+  /** Claude was asked to fix what the first check found. */
+  fixPass: boolean;
+  note?: string | null;
+}
+
 export interface Job {
   photoId: string;
   status: JobStatus;
@@ -91,6 +105,9 @@ export interface Job {
   /** What Claude saw before editing: purpose, light, problems. */
   diagnosis: string;
   notes: string;
+  /** The original file LightCraft graded: the RAW when there is one. */
+  gradedFrom?: string | null;
+  audit?: Audit | null;
   error: string | null;
   /** Versions the user kept, and where they went. */
   kept: Kept[];
@@ -307,6 +324,8 @@ export interface Profile {
   versions: { natural: boolean; vivid: boolean; adaptive: boolean; bw: boolean };
   crop: boolean;
   aiMasks: boolean;
+  /** Add a subtle grain to every version, natural included. */
+  grain?: boolean;
 }
 
 export interface ProfileList {
@@ -319,14 +338,14 @@ export function describeProfile(p: Profile): string {
   const names = { natural: "natural", vivid: "vivid", adaptive: "adaptive", bw: "black and white" } as const;
   const v = (Object.keys(names) as (keyof typeof names)[]).filter((k) => p.versions[k]).map((k) => names[k]);
   const versions = v.map((k, i) => (i === 0 ? k[0].toUpperCase() + k.slice(1) : k)).join(" + ");
-  return `${versions} · ${p.crop ? "crop" : "no crop"}`;
+  return `${versions} · ${p.crop ? "crop" : "no crop"}${p.grain ? " · grain" : ""}`;
 }
 
 const previewProfiles: ProfileList = {
   activeId: "full-grade",
   profiles: [
-    { id: "colour-only", name: "Colour only", versions: { natural: true, vivid: false, adaptive: false, bw: false }, crop: false, aiMasks: false },
-    { id: "full-grade", name: "Full grade", versions: { natural: true, vivid: true, adaptive: true, bw: false }, crop: true, aiMasks: true },
+    { id: "colour-only", name: "Colour only", versions: { natural: true, vivid: false, adaptive: false, bw: false }, crop: false, aiMasks: false, grain: false },
+    { id: "full-grade", name: "Full grade", versions: { natural: true, vivid: true, adaptive: true, bw: false }, crop: true, aiMasks: true, grain: false },
   ],
 };
 
@@ -427,7 +446,16 @@ function previewJob(photoId: string, i: number): Job {
     versions,
     photoType: i % 2 ? "Street portrait, one person, late afternoon" : "Cityscape at golden hour",
     diagnosis: "Low sun from the left, slightly underexposed, mild green cast in the shadows. The subject sits on the right third; the sky is close to clipping.",
-    notes: "Graded from the RAW. Kept the original crop.",
+    notes: "Kept the original crop.",
+    gradedFrom: `${photoId}.CR3`,
+    audit: {
+      fixPass: i === 1,
+      versions: versions.map((x) => ({
+        name: x.name,
+        findings: i === 1 && x.name === "adaptive" ? [{ kind: "skinDark", text: "Skin is darker than in the natural version: 48% brightness, against 58%." }] : [],
+        fixed: i === 1 && x.name === "natural" ? [{ kind: "greyWhites", text: "Whites went grey: the brightest areas peak at 84% brightness, against 100% in the original." }] : [],
+      })),
+    },
     error: null,
     kept: i === 2 ? [{ version: "natural", path: `${photoId}-natural.jpg`, replaced: false, at: 0 }] : [],
     workRemoved: false,

@@ -8,6 +8,7 @@ const BLANK: Profile = {
   versions: { natural: true, vivid: false, adaptive: false, bw: false },
   crop: false,
   aiMasks: false,
+  grain: false,
 };
 
 interface Props {
@@ -162,6 +163,12 @@ export function ProfileManager({ list, onChange, onClose }: Props) {
               onChange={(v) => setDraft((d) => ({ ...d, aiMasks: v }))}
               title="AI masks for sky and subject"
               hint="Needs the SAM 3 model. Falls back to LightCraft's built-in masks."
+            />
+            <Option
+              checked={!!draft.grain}
+              onChange={(v) => setDraft((d) => ({ ...d, grain: v }))}
+              title="Add subtle grain to every version"
+              hint="Natural gets a very fine grain too. Off keeps Natural clean; the other versions always get a light grain tuned to their look."
             />
           </fieldset>
 

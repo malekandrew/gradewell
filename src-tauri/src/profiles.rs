@@ -33,6 +33,9 @@ pub struct Profile {
     pub crop: bool,
     /// Use AI sky and subject masks when the SAM 3 model is installed.
     pub ai_masks: bool,
+    /// Add a subtle grain to every version, natural included.
+    #[serde(default)]
+    pub grain: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -75,6 +78,7 @@ pub fn starter_profiles() -> ProfileList {
                 },
                 crop: false,
                 ai_masks: false,
+                grain: false,
             },
             Profile {
                 id: "full-grade".into(),
@@ -87,6 +91,7 @@ pub fn starter_profiles() -> ProfileList {
                 },
                 crop: true,
                 ai_masks: true,
+                grain: false,
             },
         ],
         active_id: "full-grade".into(),
@@ -240,6 +245,7 @@ mod tests {
             },
             crop: false,
             ai_masks: false,
+            grain: false,
         }
     }
 
