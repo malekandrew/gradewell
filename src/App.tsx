@@ -26,6 +26,8 @@ export function App() {
   if (screen === "setup") {
     return (
       <SetupCheck
+        update={updater.state}
+        onInstallUpdate={updater.install}
         onContinue={() => {
           localStorage.setItem(SETUP_DONE, "1");
           setScreen("library");

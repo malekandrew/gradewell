@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { runSetupCheck, type Check, type SetupReport } from "../lib/api";
 import { Logo } from "../components/Logo";
 import { StatusPill } from "../components/StatusPill";
+import { UpdateBanner } from "../components/UpdateBanner";
+import type { UpdateState } from "../lib/updater";
 import styles from "./SetupCheck.module.css";
 
 const PLACEHOLDER: Pick<Check, "id" | "title">[] = [
@@ -11,7 +13,14 @@ const PLACEHOLDER: Pick<Check, "id" | "title">[] = [
   { id: "sam3", title: "AI masking model (SAM 3)" },
 ];
 
-export function SetupCheck({ onContinue }: { onContinue: () => void }) {
+interface Props {
+  onContinue: () => void;
+  /** Offered here too: a newer build may be what fixes a failing check. */
+  update: UpdateState;
+  onInstallUpdate: () => void;
+}
+
+export function SetupCheck({ onContinue, update, onInstallUpdate }: Props) {
   const [report, setReport] = useState<SetupReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -45,6 +54,8 @@ export function SetupCheck({ onContinue }: { onContinue: () => void }) {
             <h1>Welcome to Gradewell</h1>
             <p>Gradewell uses your Claude subscription through the Claude CLI on this Mac. No account to make and no API key.</p>
           </header>
+
+          <UpdateBanner state={update} onInstall={onInstallUpdate} />
 
           <section className={styles.card} aria-labelledby="setup-title" aria-busy={running}>
             <div className={styles.cardHead}>
