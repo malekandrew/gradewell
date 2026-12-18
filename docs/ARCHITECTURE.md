@@ -63,8 +63,9 @@ claude -p "<task built from the profile>" \
 
 - The task comes from `skills/prompts/grade.md`, filled in with the versions, crop and
   mask choices of the active profile.
-- LightCraft's MCP is the only tool Claude gets, and it is started on the photo's
-  work folder, so the originals next to it are never opened for editing.
+- LightCraft's MCP is the only tool Claude gets. It is started on the photo's
+  `source/` copies (LightCraft imports that folder and exits if it holds no photos),
+  so the originals are never opened for editing.
 - Photos are graded one at a time from a queue. The stream is parsed into short steps
   ("Adjusting: white balance", "Exporting natural.jpg") that the album view shows live,
   and Cancel stops the running photo and clears the queue.
