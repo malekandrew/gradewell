@@ -198,6 +198,11 @@ fn worker(app: AppHandle) {
         };
         queue.cancel.store(false, Ordering::Relaxed);
         let status = grade_one(&app, &queue, &task);
+        // Every other photo would fail the same way, so stop the batch.
+        let signed_out = status.1.as_deref() == Some(crate::tools::SIGN_IN_AGAIN);
+        if signed_out {
+            queue.cancel_all(&app);
+        }
         let mut st = queue.state.lock().expect("queue lock");
         st.done += 1;
         st.current = None;
@@ -280,6 +285,11 @@ fn grade_one(app: &AppHandle, queue: &Queue, task: &Task) -> (JobStatus, Option<
             (JobStatus::Cancelled, None)
         }
         Err(e) => {
+            let e = if crate::tools::is_auth_error(&e) {
+                crate::tools::SIGN_IN_AGAIN.to_string()
+            } else {
+                e
+            };
             job.status = JobStatus::Failed;
             job.error = Some(e.clone());
             (JobStatus::Failed, Some(e))
