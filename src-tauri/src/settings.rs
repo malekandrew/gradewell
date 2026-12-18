@@ -1,5 +1,6 @@
-//! App settings, saved in `settings.json` in the app's data folder. For now
-//! they cover what Keep does; every option is the user's choice.
+//! App settings, saved in `settings.json` in the app's data folder: how
+//! photos are graded, what Keep and culling do, and update checks. Every
+//! option is the user's choice.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -51,11 +52,68 @@ pub struct RejectSettings {
     pub mode: RejectMode,
 }
 
+/// The Claude model that grades. `Default` leaves the choice to the
+/// Claude CLI and the user's plan.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum Model {
+    #[default]
+    Default,
+    Opus,
+    Sonnet,
+}
+
+impl Model {
+    /// The value for `claude --model`, if any.
+    pub fn cli_name(self) -> Option<&'static str> {
+        match self {
+            Model::Default => None,
+            Model::Opus => Some("opus"),
+            Model::Sonnet => Some("sonnet"),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct GradingSettings {
+    pub model: Model,
+    /// When Gradewell's measurement finds a problem, send it back to Claude
+    /// for one fix pass. Off still measures and shows the findings.
+    pub fix_pass: bool,
+}
+
+impl Default for GradingSettings {
+    fn default() -> Self {
+        Self {
+            model: Model::Default,
+            fix_pass: true,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UpdateSettings {
+    /// Look for a new version each time Gradewell opens.
+    pub check_on_start: bool,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        Self {
+            check_on_start: true,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
+    pub grading: GradingSettings,
     pub keep: KeepSettings,
     pub reject: RejectSettings,
+    pub updates: UpdateSettings,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -145,5 +203,13 @@ mod tests {
         assert_eq!(s.keep.mode, KeepMode::Folder);
         assert!(!s.keep.remove_work);
         assert_eq!(s.reject.mode, RejectMode::Trash);
+        // Settings saved before 1.5 still check for updates and fix problems.
+        assert!(s.updates.check_on_start);
+        assert!(s.grading.fix_pass);
+        assert_eq!(s.grading.model, Model::Default);
+        let s: Settings =
+            serde_json::from_str(r#"{"grading":{"model":"sonnet","fixPass":false}}"#).unwrap();
+        assert_eq!(s.grading.model.cli_name(), Some("sonnet"));
+        assert!(!s.grading.fix_pass);
     }
 }

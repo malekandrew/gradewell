@@ -20,6 +20,8 @@ pub struct Tools {
     pub skill_file: PathBuf,
     /// Extra environment, such as the login shell's PATH.
     pub env: Vec<(String, String)>,
+    /// The model to ask for; `None` leaves it to the CLI.
+    pub model: Option<String>,
 }
 
 pub struct Outcome {
@@ -84,6 +86,10 @@ pub fn claude_args(
         "--permission-mode".into(),
         "dontAsk".into(),
     ];
+    if let Some(model) = &tools.model {
+        args.push("--model".into());
+        args.push(model.clone());
+    }
     if let Some(id) = resume {
         args.push("--resume".into());
         args.push(id.into());
@@ -237,6 +243,7 @@ mod tests {
             lightcraft_cli: "/Applications/LightCraft.app/Contents/MacOS/lightcraft-cli".into(),
             skill_file: "/skills/photo-color-grading/SKILL.md".into(),
             env: vec![],
+            model: None,
         }
     }
 
@@ -286,12 +293,23 @@ echo '{{"type":"result","subtype":"success","is_error":false,"result":"{summary}
         }
         assert!(args.contains("\"args\":[\"mcp\","));
         assert!(!args.lines().any(|l| l == "--resume"));
+        assert!(!args.lines().any(|l| l == "--model"));
         assert!(
             args.contains("/source\"]"),
             "LightCraft must open the source copies: {args}"
         );
         std::fs::remove_dir_all(&bin).unwrap();
         std::fs::remove_dir_all(&work).unwrap();
+    }
+
+    #[test]
+    fn model_and_resume_arguments() {
+        let mut t = tools("/bin/claude".into());
+        t.model = Some("opus".into());
+        let args = claude_args(&t, "fix it", Path::new("/w"), Some("s-1"));
+        let at = |a: &str| args.iter().position(|x| x == a).unwrap();
+        assert_eq!(args[at("--model") + 1], "opus");
+        assert_eq!(args[at("--resume") + 1], "s-1");
     }
 
     #[test]

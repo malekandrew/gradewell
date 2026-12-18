@@ -263,7 +263,8 @@ fn grade_one(app: &AppHandle, queue: &Queue, task: &Task) -> (JobStatus, Option<
             let _ = workspace::write_job(&dir, &job);
             emit(app, progress(Some("Starting Claude".into())));
 
-            let tools = find_tools(app)?;
+            let grading = app.state::<crate::settings::SettingsStore>().get().grading;
+            let tools = find_tools(app, &grading)?;
             let skills = skills_dir(app)?;
             let template = std::fs::read_to_string(skills.join("prompts/grade.md"))
                 .map_err(|e| format!("the bundled grading prompt is missing: {e}"))?;
@@ -310,7 +311,9 @@ fn grade_one(app: &AppHandle, queue: &Queue, task: &Task) -> (JobStatus, Option<
                     note: Some("Gradewell could not read the original to measure against.".into()),
                     ..Default::default()
                 },
-                Some(first) if first.iter().all(|(_, _, f)| f.is_empty()) => to_audit(first, None),
+                Some(first) if !grading.fix_pass || first.iter().all(|(_, _, f)| f.is_empty()) => {
+                    to_audit(first, None)
+                }
                 Some(first) => match (
                     &outcome.session_id,
                     std::fs::read_to_string(skills.join("prompts/fix.md")),
@@ -578,7 +581,10 @@ fn skills_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| format!("the bundled skills are missing: {e}"))
 }
 
-fn find_tools(app: &AppHandle) -> Result<runner::Tools, String> {
+fn find_tools(
+    app: &AppHandle,
+    grading: &crate::settings::GradingSettings,
+) -> Result<runner::Tools, String> {
     let claude =
         crate::tools::find_claude().ok_or("the Claude CLI was not found; run the setup check")?;
     let lightcraft = crate::tools::find_lightcraft_app()
@@ -588,6 +594,7 @@ fn find_tools(app: &AppHandle) -> Result<runner::Tools, String> {
         lightcraft_cli: crate::tools::lightcraft_cli(&lightcraft),
         skill_file: skills_dir(app)?.join("photo-color-grading/SKILL.md"),
         env: vec![("PATH".into(), crate::tools::login_shell_path())],
+        model: grading.model.cli_name().map(String::from),
     })
 }
 
