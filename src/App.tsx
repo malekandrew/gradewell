@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { appInfo, getSettings, runSetupCheck, type SetupReport } from "./lib/api";
 import { useUpdater } from "./lib/updater";
 import { SetupCheck } from "./screens/SetupCheck";
@@ -15,6 +15,7 @@ export function App() {
   const [skillsVersion, setSkillsVersion] = useState<string | null>(null);
   const updater = useUpdater({ checkOnStart: false });
   const { checkNow } = updater;
+  const openSetup = useCallback(() => setScreen("setup"), []);
 
   useEffect(() => {
     void appInfo().then((i) => {
@@ -54,8 +55,8 @@ export function App() {
       report={report}
       update={updater.state}
       onInstallUpdate={updater.install}
-      onCheckUpdates={() => void updater.checkNow()}
-      onOpenSetup={() => setScreen("setup")}
+      onCheckUpdates={checkNow}
+      onOpenSetup={openSetup}
       version={version}
       skillsVersion={skillsVersion}
     />

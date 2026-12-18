@@ -5,6 +5,8 @@
 mod albums;
 mod grade;
 mod hash;
+#[cfg(desktop)]
+mod menu;
 mod profiles;
 mod reject;
 mod scan;
@@ -313,8 +315,12 @@ pub fn run() {
             app.manage(SettingsStore::open(data.join("settings.json")));
             app.manage(grade::Queue::default());
             #[cfg(desktop)]
-            app.handle()
-                .plugin(tauri_plugin_updater::Builder::new().build())?;
+            {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+                app.set_menu(menu::build(app.handle())?)?;
+                app.on_menu_event(|app, event| menu::handle(app, event.id().as_ref()));
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

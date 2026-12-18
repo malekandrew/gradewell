@@ -1,10 +1,10 @@
-import { getSettings, inApp, type Settings, type SetupReport } from "../lib/api";
+import { getSettings, inApp, onMenu, type Settings, type SetupReport } from "../lib/api";
 import { useAlbums } from "../lib/useAlbums";
 import { useProfiles } from "../lib/useProfiles";
 import { useCallback, useEffect, useState } from "react";
 import { useGrading } from "../lib/useGrading";
 import { ProfileManager } from "./ProfileManager";
-import { SettingsWindow } from "./SettingsWindow";
+import { SettingsWindow, type Section } from "./SettingsWindow";
 import { AlbumView } from "./AlbumView";
 import { Review } from "./Review";
 import { KeepSummary } from "./KeepSummary";
@@ -35,27 +35,56 @@ export function Library({ report, update, onInstallUpdate, onCheckUpdates, onOpe
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [summary, setSummary] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState<Section | null>(null);
   const picks = usePicks();
   const marks = useMarks();
+  const { current, rescan } = albums;
+  const currentId = current?.id;
 
   useEffect(() => {
     void getSettings().then(setSettings).catch(() => setSettings(null));
   }, []);
+
+  // The menu bar's items for the UI.
+  const { add } = albums;
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void onMenu((item) => {
+      switch (item) {
+        case "settings":
+          return setSettingsOpen("grading");
+        case "check-updates":
+          onCheckUpdates();
+          return setSettingsOpen("updates");
+        case "add-album":
+          return void add();
+        case "refresh":
+          return currentId && void rescan(currentId);
+        case "keyboard":
+          // The album view and the review each show their own guide on "?".
+          return window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" }));
+        case "setup":
+          return onOpenSetup();
+      }
+    }).then((f) => (gone ? f() : (stop = f)));
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, [add, currentId, rescan, onCheckUpdates, onOpenSetup]);
 
   // ⌘, opens Settings, as in every Mac app.
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (e.metaKey && e.key === ",") {
         e.preventDefault();
-        setSettingsOpen(true);
+        setSettingsOpen("grading");
       }
     };
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   }, []);
-  const { current, rescan } = albums;
-  const currentId = current?.id;
   const albumPicks = (currentId && picks.picks[currentId]) || {};
   const grading = useGrading(
     useCallback((albumId: string) => albumId === currentId && void rescan(albumId, true), [currentId, rescan]),
@@ -114,7 +143,7 @@ export function Library({ report, update, onInstallUpdate, onCheckUpdates, onOpe
           </button>
           <div className={styles.footerRow}>
             <span className={styles.version}>Version {version}</span>
-            <button type="button" className={styles.settingsButton} onClick={() => setSettingsOpen(true)} title="Settings (⌘,)">
+            <button type="button" className={styles.settingsButton} onClick={() => setSettingsOpen("grading")} title="Settings (⌘,)">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="3" />
                 <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
@@ -145,7 +174,7 @@ export function Library({ report, update, onInstallUpdate, onCheckUpdates, onOpe
             onClearMarks={(ids) => marks.clear(albums.current!.id, ids)}
             settings={settings}
             onSettings={setSettings}
-            paused={reviewing !== null || managing || summary || settingsOpen}
+            paused={reviewing !== null || managing || summary || settingsOpen !== null}
           />
         ) : (
           <div className={styles.empty}>
@@ -199,18 +228,20 @@ export function Library({ report, update, onInstallUpdate, onCheckUpdates, onOpe
       )}
       {settingsOpen && settings && (
         <SettingsWindow
+          key={settingsOpen}
+          section={settingsOpen}
           settings={settings}
           onSaved={setSettings}
           update={update}
           onCheckUpdates={onCheckUpdates}
           onInstallUpdate={onInstallUpdate}
           onOpenSetup={() => {
-            setSettingsOpen(false);
+            setSettingsOpen(null);
             onOpenSetup();
           }}
           version={version}
           skillsVersion={skillsVersion}
-          onClose={() => setSettingsOpen(false)}
+          onClose={() => setSettingsOpen(null)}
         />
       )}
       {managing && profiles.list && (

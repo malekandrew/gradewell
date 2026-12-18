@@ -5,7 +5,7 @@ import { KeepOptions } from "./KeepSettings";
 import styles from "./SettingsWindow.module.css";
 import opt from "./KeepSettings.module.css";
 
-type Section = "grading" | "keep" | "culling" | "updates";
+export type Section = "grading" | "keep" | "culling" | "updates";
 
 const SECTIONS: { id: Section; title: string }[] = [
   { id: "grading", title: "Grading" },
@@ -34,12 +34,13 @@ interface Props {
   onOpenSetup: () => void;
   version: string;
   skillsVersion: string | null;
+  section?: Section;
   onClose: () => void;
 }
 
 /** Every setting in one place, saved as you change it. */
-export function SettingsWindow({ settings, onSaved, update, onCheckUpdates, onInstallUpdate, onOpenSetup, version, skillsVersion, onClose }: Props) {
-  const [section, setSection] = useState<Section>("grading");
+export function SettingsWindow({ settings, onSaved, update, onCheckUpdates, onInstallUpdate, onOpenSetup, version, skillsVersion, section: initial = "grading", onClose }: Props) {
+  const [section, setSection] = useState<Section>(initial);
   const [draft, setDraft] = useState(settings);
   const [error, setError] = useState<string | null>(null);
 

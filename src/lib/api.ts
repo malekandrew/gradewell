@@ -425,6 +425,16 @@ export async function onGrading(handler: (p: GradingProgress) => void): Promise<
   return listen<GradingProgress>("grading", (e) => handler(e.payload));
 }
 
+/** Menu bar items the UI handles. */
+export type MenuItem = "settings" | "check-updates" | "add-album" | "refresh" | "keyboard" | "setup";
+
+/** Calls `handler` when a menu bar item for the UI is chosen. Returns a function that stops listening. */
+export async function onMenu(handler: (item: MenuItem) => void): Promise<() => void> {
+  if (!inApp) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<MenuItem>("menu", (e) => handler(e.payload));
+}
+
 // A simulated grading run for the browser preview.
 const previewListeners = new Set<(p: GradingProgress) => void>();
 let previewCancelled = false;
