@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  describeKeep,
   discardGrading,
   inApp,
-  keepVersions,
   originalPath,
   sortVersions,
   versionPath,
@@ -11,11 +9,9 @@ import {
   type Album,
   type Job,
   type Photo,
-  type Settings,
 } from "../lib/api";
 import { prefetch, useImages } from "../lib/useImages";
 import { FIT, Viewer, type Layer, type View } from "../components/Viewer";
-import { KeepSettings } from "./KeepSettings";
 import styles from "./Review.module.css";
 
 type Mode = "single" | "split" | "side" | "grid";
@@ -42,8 +38,11 @@ interface Props {
   album: Album;
   photos: Photo[];
   startId: string;
-  settings: Settings | null;
-  onSettings: (s: Settings) => void;
+  /** Versions ticked to keep in this album, by photo. */
+  picks: Record<string, string[]>;
+  onTogglePick: (photoId: string, version: string) => void;
+  /** Opens the keep summary for every photo with picks; `at` is the photo on show. */
+  onFinish: (at: string) => void;
   /** Files changed on disk: the album should be read again. */
   onChanged: () => void;
   onClose: () => void;
@@ -52,7 +51,7 @@ interface Props {
 const isGraded = (p: Photo) => p.job?.status === "done" && p.job.versions.length > 0;
 
 /** The large review view: compare a photo's versions with the original and keep the ones you like. */
-export function Review({ album, photos, startId, settings, onSettings, onChanged, onClose }: Props) {
+export function Review({ album, photos, startId, picks, onTogglePick, onFinish, onChanged, onClose }: Props) {
   // Jobs changed here (kept or discarded) before the album is read again.
   const [overrides, setOverrides] = useState<Record<string, Job | null>>({});
   const graded = useMemo(
@@ -76,18 +75,15 @@ export function Review({ album, photos, startId, settings, onSettings, onChanged
   // The version on show stays the same from photo to photo, so one look can be compared across a set.
   const [shown, setShown] = useState<string>("natural");
   const [compareWith, setCompareWith] = useState<string>(ORIGINAL);
-  const [peek, setPeek] = useState(false);
   const [view, setView] = useState<View>(FIT);
   const [split, setSplit] = useState(0.5);
-  const [picks, setPicks] = useState<Record<string, Set<string>>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);
-  const [editingKeep, setEditingKeep] = useState(false);
   const [help, setHelp] = useState(false);
 
   const keys = useMemo(() => [ORIGINAL, ...versions.map((v) => v.name)], [versions]);
   const current = keys.includes(shown) ? shown : (keys[1] ?? ORIGINAL);
-  const visible = peek ? ORIGINAL : current;
+  const visible = current;
   const left = keys.includes(compareWith) && compareWith !== current ? compareWith : current === ORIGINAL ? (keys[1] ?? ORIGINAL) : ORIGINAL;
 
   const paths = useMemo(() => {
@@ -112,21 +108,18 @@ export function Review({ album, photos, startId, settings, onSettings, onChanged
   useEffect(() => setView(FIT), [currentId]);
 
   const kept = useMemo(() => new Set(job?.kept.map((k) => k.version) ?? []), [job]);
-  const picked = (photo && picks[photo.id]) || new Set<string>();
+  const picked = useMemo(() => new Set((photo && picks[photo.id]) || []), [photo, picks]);
+  const pickedPhotos = graded.filter((p) => (picks[p.id]?.length ?? 0) > 0).length;
+  const pickedVersions = graded.reduce((n, p) => n + (picks[p.id]?.length ?? 0), 0);
   const available = (name: string) => paths[name] !== null && paths[name] !== undefined;
 
   const togglePick = useCallback(
     (name: string) => {
       if (!photo || name === ORIGINAL || kept.has(name) || !available(name)) return;
-      setPicks((all) => {
-        const next = new Set(all[photo.id] ?? []);
-        if (next.has(name)) next.delete(name);
-        else next.add(name);
-        return { ...all, [photo.id]: next };
-      });
+      onTogglePick(photo.id, name);
     },
     // `available` reads `paths`, which follows the photo.
-    [photo, kept, paths],
+    [photo, kept, paths, onTogglePick],
   );
 
   const go = useCallback(
@@ -136,25 +129,6 @@ export function Review({ album, photos, startId, settings, onSettings, onChanged
     },
     [graded, index],
   );
-
-  const doKeep = useCallback(async () => {
-    if (!photo || picked.size === 0 || busy) return;
-    const chosen = versions.map((v) => v.name).filter((n) => picked.has(n));
-    setBusy(true);
-    setNotice(null);
-    try {
-      const updated = await keepVersions(album.id, photo, chosen);
-      setOverrides((o) => ({ ...o, [photo.id]: updated }));
-      setPicks((all) => ({ ...all, [photo.id]: new Set() }));
-      const names = chosen.map((n) => VERSION_LABELS[n] ?? n).join(" and ");
-      setNotice({ text: `Kept ${names}. ${settings ? describeKeep(settings.keep) : ""}.` });
-      onChanged();
-    } catch (e) {
-      setNotice({ text: String(e), bad: true });
-    } finally {
-      setBusy(false);
-    }
-  }, [photo, picked, busy, versions, album.id, settings, onChanged]);
 
   const doDiscard = useCallback(async () => {
     if (!photo || busy) return;
@@ -179,9 +153,12 @@ export function Review({ album, photos, startId, settings, onSettings, onChanged
     }
   }, [photo, busy, album.id, graded, index, onChanged, onClose]);
 
+  const finish = useCallback(() => {
+    if (photo) onFinish(photo.id);
+  }, [photo, onFinish]);
+
   // Keyboard: the review view is driven from the keyboard as much as the mouse.
   useEffect(() => {
-    if (editingKeep) return;
     const down = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
       if (e.metaKey || e.ctrlKey || e.altKey) {
@@ -201,7 +178,7 @@ export function Review({ album, photos, startId, settings, onSettings, onChanged
       switch (e.key) {
         case " ":
           e.preventDefault();
-          setPeek(true);
+          if (!e.repeat) togglePick(current);
           break;
         case "ArrowRight":
           e.preventDefault();
@@ -248,7 +225,7 @@ export function Review({ album, photos, startId, settings, onSettings, onChanged
           break;
         case "Enter":
           e.preventDefault();
-          void doKeep();
+          finish();
           break;
         case "?":
           setHelp((h) => !h);
@@ -261,22 +238,15 @@ export function Review({ album, photos, startId, settings, onSettings, onChanged
           break;
       }
     };
-    const up = (e: KeyboardEvent) => {
-      if (e.key !== " ") return;
-      // Keep Space from also pressing a focused button.
-      e.preventDefault();
-      setPeek(false);
-    };
-    const blur = () => setPeek(false);
+    // Keep Space from also pressing a focused button.
+    const up = (e: KeyboardEvent) => e.key === " " && e.preventDefault();
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
-    window.addEventListener("blur", blur);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", blur);
     };
-  }, [editingKeep, keys, mode, current, go, togglePick, doKeep, doDiscard, help, view.zoom, onClose]);
+  }, [keys, mode, current, go, togglePick, finish, doDiscard, help, view.zoom, onClose]);
 
   // The notice fades after a while.
   const noticeTimer = useRef<number | undefined>(undefined);
@@ -320,6 +290,7 @@ export function Review({ album, photos, startId, settings, onSettings, onChanged
             <strong>{photo.id}</strong>
             <span className={styles.count}>
               {index + 1} of {graded.length} graded
+              {picked.size > 0 && ` · ${picked.size} ticked`}
             </span>
           </span>
           <button type="button" className={styles.icon} onClick={() => go(1)} disabled={index === graded.length - 1} aria-label="Next photo" title="Next photo (→)">
@@ -404,7 +375,7 @@ export function Review({ album, photos, startId, settings, onSettings, onChanged
           ) : mode === "side" ? (
             <div className={styles.sides}>
               <div className={styles.stage}>
-                <Viewer layers={layers} active={peek ? ORIGINAL : left} view={view} onView={setView} label={label(peek ? ORIGINAL : left)} />
+                <Viewer layers={layers} active={left} view={view} onView={setView} label={label(left)} />
                 <CompareSelect keys={keys} value={left} label={label} onChange={setCompareWith} />
               </div>
               <div className={styles.stage}>
@@ -414,9 +385,9 @@ export function Review({ album, photos, startId, settings, onSettings, onChanged
           ) : mode === "split" ? (
             <div className={styles.stage}>
               <Viewer layers={layers} active={visible} view={view} onView={setView} />
-              <Viewer layers={layers} active={peek ? ORIGINAL : left} view={view} onView={setView} clip={split} passive />
+              <Viewer layers={layers} active={left} view={view} onView={setView} clip={split} passive />
               <SplitHandle at={split} onChange={setSplit} />
-              <span className={`${styles.splitLabel} ${styles.splitLeft}`}>{label(peek ? ORIGINAL : left)}</span>
+              <span className={`${styles.splitLabel} ${styles.splitLeft}`}>{label(left)}</span>
               <span className={`${styles.splitLabel} ${styles.splitRight}`}>{label(visible)}</span>
               <CompareSelect keys={keys} value={left} label={label} onChange={setCompareWith} />
             </div>
@@ -429,7 +400,7 @@ export function Review({ album, photos, startId, settings, onSettings, onChanged
             <span className={styles.zoomBadge}>
               {zoomLabel}
               {view.zoom === "fit" ? " · click to zoom" : " · drag to move"}
-              {current !== ORIGINAL && " · hold Space for the original"}
+              {current !== ORIGINAL && " · Space ticks it to keep · 1 shows the original"}
             </span>
           )}
           {notice && (
@@ -512,18 +483,18 @@ export function Review({ album, photos, startId, settings, onSettings, onChanged
           ))}
         </div>
         <div className={styles.keep}>
-          <button type="button" className="btn btn-primary" disabled={picked.size === 0 || busy} onClick={() => void doKeep()} title="Keep the ticked versions (Enter)">
-            {picked.size === 0 ? "Keep" : `Keep ${picked.size} ${picked.size === 1 ? "version" : "versions"}`}
+          <button type="button" className="btn btn-primary" disabled={pickedPhotos === 0} onClick={finish} title="See everything you ticked and keep it all at once (Enter)">
+            Review and keep…
           </button>
-          <button type="button" className={styles.keepHow} onClick={() => setEditingKeep(true)} title="Change what Keep does">
-            {settings ? describeKeep(settings.keep) : "Keep options"}
-            <span aria-hidden="true"> · Change</span>
-          </button>
+          <span className={styles.keepHow}>
+            {pickedPhotos === 0
+              ? "Tick versions with Space as you go"
+              : `${pickedVersions} ${pickedVersions === 1 ? "version" : "versions"} ticked on ${pickedPhotos} ${pickedPhotos === 1 ? "photo" : "photos"}`}
+          </span>
         </div>
       </footer>
 
       {help && <Shortcuts onClose={() => setHelp(false)} />}
-      {editingKeep && settings && <KeepSettings settings={settings} onSaved={onSettings} onClose={() => setEditingKeep(false)} />}
     </div>
   );
 }
@@ -537,7 +508,7 @@ function KeepBox({ name, picked, kept, disabled, onToggle }: { name: string; pic
       aria-pressed={on}
       disabled={kept || disabled}
       onClick={() => onToggle(name)}
-      title={kept ? "Already kept" : disabled ? "Work files were removed" : "Tick to keep (K)"}
+      title={kept ? "Already kept" : disabled ? "Work files were removed" : "Tick to keep (Space)"}
     >
       {on && (
         <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -603,15 +574,14 @@ function SplitHandle({ at, onChange }: { at: number; onChange: (n: number) => vo
 const SHORTCUTS: [string, string][] = [
   ["1 – 5", "Show a version, numbered as in the strip below"],
   ["↑ ↓", "Previous or next version"],
-  ["Hold Space", "Show the original while held"],
+  ["Space or K", "Tick or untick the version on show to keep"],
   ["← →", "Previous or next photo"],
   ["Z or click", "Zoom to 100% and back to fit"],
   ["Drag, scroll", "Move around a zoomed photo"],
   ["S", "Split view with a divider"],
   ["C", "Side by side, zoomed together"],
   ["G", "All versions at once"],
-  ["K", "Tick or untick the version on show to keep"],
-  ["Enter", "Keep the ticked versions"],
+  ["Enter", "Review everything ticked and keep it all"],
   ["⌘ ⌫", "Discard this photo's versions"],
   ["I", "Show or hide Claude's notes"],
   ["B", "Dark, grey or light background"],

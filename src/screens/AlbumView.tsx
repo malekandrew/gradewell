@@ -21,12 +21,16 @@ interface Props {
   grading: ReturnType<typeof useGrading>;
   /** Opens the review view at a graded photo. */
   onReview: (photoId: string) => void;
+  /** Versions ticked to keep in this album, by photo. */
+  picks: Record<string, string[]>;
+  /** Opens the keep summary for everything ticked. */
+  onKeepTicked: () => void;
   /** The review view is open on top: leave the keyboard to it. */
   paused: boolean;
 }
 
 /** One album: its header and a grid of its photos, read in place. */
-export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChooseProfile, onManageProfiles, grading, onReview, paused }: Props) {
+export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChooseProfile, onManageProfiles, grading, onReview, picks, onKeepTicked, paused }: Props) {
   const count = photos.kind === "ready" ? photos.photos.length : null;
   const list = useMemo(() => (photos.kind === "ready" ? photos.photos : []), [photos]);
   const ids = useMemo(() => list.map((p) => p.id), [list]);
@@ -55,6 +59,7 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
   const n = selection.selected.size;
   const graded = list.filter((p) => p.job?.status === "done" && p.job.versions.length > 0);
   // Review starts at the first selected graded photo, or the first graded one.
+  const tickedPhotos = graded.filter((p) => (picks[p.id]?.length ?? 0) > 0).length;
   const reviewStart = graded.find((p) => selection.selected.has(p.id)) ?? graded[0];
 
   const confirmRemove = async () => {
@@ -105,6 +110,11 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
         >
           {graded.length > 0 ? `Review ${graded.length}` : "Review"}
         </button>
+        {tickedPhotos > 0 && (
+          <button type="button" className="btn" onClick={onKeepTicked} title="See everything you ticked and keep it all at once">
+            Keep ticked ({tickedPhotos})
+          </button>
+        )}
         <ProfilePicker list={profiles} onChoose={onChooseProfile} onManage={onManageProfiles} />
         <button
           type="button"
@@ -144,6 +154,7 @@ export function AlbumView({ album, photos, onRefresh, onRemove, profiles, onChoo
                 live={grading.statuses[`${album.id}/${p.id}`]}
                 onToggle={(index, e) => selection.toggle(index, e.shiftKey)}
                 onOpen={() => onReview(p.id)}
+                ticked={picks[p.id]?.length ?? 0}
               />
             ))}
           </div>

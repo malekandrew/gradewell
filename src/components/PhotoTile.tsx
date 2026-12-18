@@ -20,6 +20,8 @@ interface Props {
   index: number;
   selected?: boolean;
   onToggle?: (index: number, event: React.MouseEvent) => void;
+  /** How many versions are ticked to keep. */
+  ticked?: number;
   /** Opens a graded photo in the review view (double-click or Enter). */
   onOpen?: () => void;
   /** A status from the live grading queue, newer than the photo's job.json. */
@@ -33,7 +35,7 @@ const PILL: Partial<Record<JobStatus, { label: string; className: string }>> = {
   failed: { label: "Failed", className: "pill-missing" },
 };
 
-export const PhotoTile = memo(function PhotoTile({ photo, index, selected = false, onToggle, onOpen, live }: Props) {
+export const PhotoTile = memo(function PhotoTile({ photo, index, selected = false, onToggle, onOpen, live, ticked = 0 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -63,7 +65,14 @@ export const PhotoTile = memo(function PhotoTile({ photo, index, selected = fals
   const status = live?.status ?? photo.job?.status;
   const error = live?.error ?? photo.job?.error;
   const kept = !live && status === "done" && (photo.job?.kept.length ?? 0) > 0;
-  const pill = kept ? { label: "Kept", className: "pill-ready" } : status ? PILL[status] : undefined;
+  const pill =
+    !live && status === "done" && ticked > 0
+      ? { label: `${ticked} ticked`, className: "pill-warning" }
+      : kept
+        ? { label: "Kept", className: "pill-ready" }
+        : status
+          ? PILL[status]
+          : undefined;
   const canOpen = onOpen && status === "done" && (photo.job?.versions.length ?? 0) > 0;
 
   return (
