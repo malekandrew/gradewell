@@ -235,8 +235,14 @@ fn check_mcp(cli: &Path) -> Check {
         fix: fix.map(str::to_string),
         required: true,
     };
+    // LightCraft imports the folder it is started on and exits if it holds no
+    // photos, so give it a tiny grey JPEG to open.
     let scratch = std::env::temp_dir().join("gradewell-mcp-check");
     let _ = std::fs::create_dir_all(&scratch);
+    let sample = scratch.join("gradewell-check.jpg");
+    if !sample.is_file() {
+        let _ = image::RgbImage::from_pixel(16, 16, image::Rgb([128, 128, 128])).save(&sample);
+    }
     match probe_mcp(cli, &scratch, MCP_LIMIT) {
         Ok(n) => base(
             Status::Ready,
