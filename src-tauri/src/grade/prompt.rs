@@ -13,6 +13,7 @@ pub fn wanted_versions(profile: &Profile) -> Vec<&'static str> {
         (v.natural, "natural"),
         (v.strong, "strong"),
         (v.adaptive, "adaptive"),
+        (v.bw, "bw"),
     ]
     .into_iter()
     .filter_map(|(on, name)| on.then_some(name))

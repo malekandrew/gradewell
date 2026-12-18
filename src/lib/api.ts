@@ -156,7 +156,7 @@ export interface Profile {
   /** Empty for a profile that hasn't been saved yet. */
   id: string;
   name: string;
-  versions: { natural: boolean; strong: boolean; adaptive: boolean };
+  versions: { natural: boolean; strong: boolean; adaptive: boolean; bw: boolean };
   crop: boolean;
   aiMasks: boolean;
 }
@@ -168,7 +168,8 @@ export interface ProfileList {
 
 /** A one-line summary such as "Natural + strong + adaptive · crop". */
 export function describeProfile(p: Profile): string {
-  const v = (["natural", "strong", "adaptive"] as const).filter((k) => p.versions[k]);
+  const names = { natural: "natural", strong: "strong", adaptive: "adaptive", bw: "black and white" } as const;
+  const v = (Object.keys(names) as (keyof typeof names)[]).filter((k) => p.versions[k]).map((k) => names[k]);
   const versions = v.map((k, i) => (i === 0 ? k[0].toUpperCase() + k.slice(1) : k)).join(" + ");
   return `${versions} · ${p.crop ? "crop" : "no crop"}`;
 }
@@ -176,8 +177,8 @@ export function describeProfile(p: Profile): string {
 const previewProfiles: ProfileList = {
   activeId: "full-grade",
   profiles: [
-    { id: "colour-only", name: "Colour only", versions: { natural: true, strong: false, adaptive: false }, crop: false, aiMasks: false },
-    { id: "full-grade", name: "Full grade", versions: { natural: true, strong: true, adaptive: true }, crop: true, aiMasks: true },
+    { id: "colour-only", name: "Colour only", versions: { natural: true, strong: false, adaptive: false, bw: false }, crop: false, aiMasks: false },
+    { id: "full-grade", name: "Full grade", versions: { natural: true, strong: true, adaptive: true, bw: false }, crop: true, aiMasks: true },
   ],
 };
 

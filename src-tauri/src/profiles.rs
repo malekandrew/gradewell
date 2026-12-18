@@ -12,10 +12,13 @@ use serde::{Deserialize, Serialize};
 pub struct Versions {
     /// Balanced and true to the scene.
     pub natural: bool,
-    /// A bolder grade with more contrast and a split tone.
+    /// A bolder grade, pushed the way the photo wants.
     pub strong: bool,
-    /// An extra version Claude chooses for each photo.
+    /// An extra colour version Claude chooses for each photo.
     pub adaptive: bool,
+    /// A black and white conversion tuned to the photo.
+    #[serde(default)]
+    pub bw: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -66,6 +69,7 @@ pub fn starter_profiles() -> ProfileList {
                     natural: true,
                     strong: false,
                     adaptive: false,
+                    bw: false,
                 },
                 crop: false,
                 ai_masks: false,
@@ -77,6 +81,7 @@ pub fn starter_profiles() -> ProfileList {
                     natural: true,
                     strong: true,
                     adaptive: true,
+                    bw: false,
                 },
                 crop: true,
                 ai_masks: true,
@@ -123,7 +128,7 @@ impl ProfileStore {
             return Err(ProfileError::EmptyName);
         }
         let v = &profile.versions;
-        if !(v.natural || v.strong || v.adaptive) {
+        if !(v.natural || v.strong || v.adaptive || v.bw) {
             return Err(ProfileError::NoVersions);
         }
         let mut state = self.state.lock().expect("profile lock");
@@ -229,6 +234,7 @@ mod tests {
                 natural: true,
                 strong: false,
                 adaptive: true,
+                bw: false,
             },
             crop: false,
             ai_masks: false,
@@ -280,8 +286,17 @@ mod tests {
             natural: false,
             strong: false,
             adaptive: false,
+            bw: false,
         };
         assert!(matches!(s.save(none), Err(ProfileError::NoVersions)));
+        let mut mono = draft("Mono");
+        mono.versions = Versions {
+            natural: false,
+            strong: false,
+            adaptive: false,
+            bw: true,
+        };
+        assert!(s.save(mono).is_ok());
         assert!(matches!(s.set_active("nope"), Err(ProfileError::NotFound)));
     }
 
@@ -303,5 +318,12 @@ mod tests {
         let mut renamed = draft("B W");
         renamed.name = "B W".into();
         assert_eq!(s.save(renamed).unwrap().id, "b-w-2");
+    }
+
+    #[test]
+    fn profiles_saved_before_black_and_white_still_load() {
+        let old = r#"{"natural":true,"strong":false,"adaptive":true}"#;
+        let v: Versions = serde_json::from_str(old).unwrap();
+        assert!(!v.bw);
     }
 }

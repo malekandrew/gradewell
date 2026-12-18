@@ -5,7 +5,7 @@ import styles from "./ProfileManager.module.css";
 const BLANK: Profile = {
   id: "",
   name: "",
-  versions: { natural: true, strong: false, adaptive: false },
+  versions: { natural: true, strong: false, adaptive: false, bw: false },
   crop: false,
   aiMasks: false,
 };
@@ -139,7 +139,13 @@ export function ProfileManager({ list, onChange, onClose }: Props) {
               checked={draft.versions.adaptive}
               onChange={(v) => setVersion("adaptive", v)}
               title="Adaptive"
-              hint="An extra version Claude picks for each photo, based on what it shows."
+              hint="An extra colour version Claude picks for each photo, based on what it shows."
+            />
+            <Option
+              checked={draft.versions.bw}
+              onChange={(v) => setVersion("bw", v)}
+              title="Black and white"
+              hint="A black and white conversion tuned to the photo, not just desaturated."
             />
           </fieldset>
 
