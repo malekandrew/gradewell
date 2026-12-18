@@ -150,13 +150,13 @@ export async function thumbnailUrl(photo: Photo): Promise<string | null> {
   return convertFileSrc(await invoke<string>("thumbnail", { path: src }));
 }
 
-/** Image sizes the core serves: a large preview for the review view, or the full-size file. */
-export type ImageSize = "preview" | "full";
+/** Image sizes the core serves: a grid thumbnail, a large preview for the review view, or the full-size file. */
+export type ImageSize = "thumb" | "preview" | "full";
 
 /** A URL for a file inside an album at the given size. */
 export async function imageUrl(path: string, size: ImageSize): Promise<string> {
   if (!inApp) return previewImage(path, size);
-  return convertFileSrc(await invoke<string>("thumbnail", { path, size: size === "full" ? 0 : 2560 }));
+  return convertFileSrc(await invoke<string>("thumbnail", { path, size: size === "full" ? 0 : size === "thumb" ? 640 : 2560 }));
 }
 
 const sep = (p: string) => (p.includes("\\") && !p.includes("/") ? "\\" : "/");
@@ -439,7 +439,7 @@ function previewImage(path: string, size: ImageSize): string {
   const look = PREVIEW_LOOKS[name] ?? PREVIEW_LOOKS.original;
   const photo = path.match(/IMG_(\d+)/)?.[1] ?? "1";
   const seed = Number(photo) % 7;
-  const [w, h] = size === "full" ? [3000, 2000] : [1500, 1000];
+  const [w, h] = size === "full" ? [3000, 2000] : size === "thumb" ? [480, 320] : [1500, 1000];
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -476,4 +476,18 @@ function previewImage(path: string, size: ImageSize): string {
   const url = c.toDataURL("image/jpeg", 0.85);
   previewCache.set(key, url);
   return url;
+}
+
+/**
+ * Where a photo is in the album's workflow: still to grade (never graded,
+ * failed, discarded or grading now), graded but still to review, or graded
+ * for good (a version was kept).
+ */
+export type Stage = "toGrade" | "toReview" | "graded";
+
+export function stageOf(photo: Photo, live?: JobStatus): Stage {
+  if (live === "queued" || live === "running") return "toGrade";
+  const job = photo.job;
+  if (job?.status !== "done" || job.versions.length === 0) return "toGrade";
+  return job.kept.length > 0 ? "graded" : "toReview";
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { chooseFolder, saveSettings, type KeepMode, type Settings } from "../lib/api";
+import { chooseFolder, saveSettings, type KeepMode, type KeepSettings as Keep, type Settings } from "../lib/api";
 import styles from "./KeepSettings.module.css";
 
 interface Props {
@@ -55,11 +55,6 @@ export function KeepSettings({ settings, onSaved, onClose }: Props) {
     }
   };
 
-  const pickFolder = async () => {
-    const folder = await chooseFolder("Choose where kept photos go");
-    if (folder) setKeep((k) => ({ ...k, folder }));
-  };
-
   return (
     <div className={styles.backdrop} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form
@@ -73,53 +68,7 @@ export function KeepSettings({ settings, onSaved, onClose }: Props) {
         }}
       >
         <h2 id="keep-title">When you keep a version</h2>
-        <fieldset className={styles.group}>
-          <legend className={styles.groupLabel}>Where it goes</legend>
-          {MODES.map((m) => (
-            <label key={m.mode} className={styles.option}>
-              <input type="radio" name="keep-mode" checked={keep.mode === m.mode} onChange={() => setKeep((k) => ({ ...k, mode: m.mode }))} />
-              <span className={styles.radio} aria-hidden="true" />
-              <span className={styles.text}>
-                <span className={styles.title}>{m.title}</span>
-                <span className={styles.hint}>{m.hint}</span>
-                {m.mode === "replace" && keep.mode === "replace" && (
-                  <Check checked={keep.moveRaw} onChange={(v) => setKeep((k) => ({ ...k, moveRaw: v }))} title="Move the RAW file into Originals too" />
-                )}
-                {m.mode === "folder" && keep.mode === "folder" && (
-                  <span className={styles.folderRow}>
-                    <code className={styles.folder} title={keep.folder ?? undefined}>
-                      {keep.folder ?? "Graded folder inside the album"}
-                    </code>
-                    <button type="button" className="btn" onClick={() => void pickFolder()}>
-                      Choose…
-                    </button>
-                    {keep.folder && (
-                      <button type="button" className="btn" onClick={() => setKeep((k) => ({ ...k, folder: null }))}>
-                        Use album
-                      </button>
-                    )}
-                  </span>
-                )}
-              </span>
-            </label>
-          ))}
-        </fieldset>
-
-        <fieldset className={styles.group}>
-          <legend className={styles.groupLabel}>Afterwards</legend>
-          <label className={styles.option}>
-            <input type="checkbox" checked={keep.removeWork} onChange={(e) => setKeep((k) => ({ ...k, removeWork: e.target.checked }))} />
-            <span className={styles.box} aria-hidden="true">
-              {keep.removeWork && <Tick />}
-            </span>
-            <span className={styles.text}>
-              <span className={styles.title}>Remove the work files</span>
-              <span className={styles.hint}>
-                Deletes the versions you didn’t keep and the working copies in the hidden .gradewell folder, to save space. Claude’s notes stay.
-              </span>
-            </span>
-          </label>
-        </fieldset>
+        <KeepOptions keep={keep} onChange={setKeep} />
 
         {error && (
           <p className={styles.error} role="alert">
@@ -136,6 +85,66 @@ export function KeepSettings({ settings, onSaved, onClose }: Props) {
         </div>
       </form>
     </div>
+  );
+}
+
+/** The Keep choices, shared by the settings dialog and the keep summary. */
+export function KeepOptions({ keep, onChange }: { keep: Keep; onChange: (k: Keep) => void }) {
+  const setKeep = (f: (k: Keep) => Keep) => onChange(f(keep));
+  const pickFolder = async () => {
+    const folder = await chooseFolder("Choose where kept photos go");
+    if (folder) setKeep((k) => ({ ...k, folder }));
+  };
+  return (
+    <>
+      <fieldset className={styles.group}>
+        <legend className={styles.groupLabel}>Where it goes</legend>
+        {MODES.map((m) => (
+          <label key={m.mode} className={styles.option}>
+            <input type="radio" name="keep-mode" checked={keep.mode === m.mode} onChange={() => setKeep((k) => ({ ...k, mode: m.mode }))} />
+            <span className={styles.radio} aria-hidden="true" />
+            <span className={styles.text}>
+              <span className={styles.title}>{m.title}</span>
+              <span className={styles.hint}>{m.hint}</span>
+              {m.mode === "replace" && keep.mode === "replace" && (
+                <Check checked={keep.moveRaw} onChange={(v) => setKeep((k) => ({ ...k, moveRaw: v }))} title="Move the RAW file into Originals too" />
+              )}
+              {m.mode === "folder" && keep.mode === "folder" && (
+                <span className={styles.folderRow}>
+                  <code className={styles.folder} title={keep.folder ?? undefined}>
+                    {keep.folder ?? "Graded folder inside the album"}
+                  </code>
+                  <button type="button" className="btn" onClick={() => void pickFolder()}>
+                    Choose…
+                  </button>
+                  {keep.folder && (
+                    <button type="button" className="btn" onClick={() => setKeep((k) => ({ ...k, folder: null }))}>
+                      Use album
+                    </button>
+                  )}
+                </span>
+              )}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+
+      <fieldset className={styles.group}>
+        <legend className={styles.groupLabel}>Afterwards</legend>
+        <label className={styles.option}>
+          <input type="checkbox" checked={keep.removeWork} onChange={(e) => setKeep((k) => ({ ...k, removeWork: e.target.checked }))} />
+          <span className={styles.box} aria-hidden="true">
+            {keep.removeWork && <Tick />}
+          </span>
+          <span className={styles.text}>
+            <span className={styles.title}>Remove the work files</span>
+            <span className={styles.hint}>
+              Deletes the versions you didn’t keep and the working copies in the hidden .gradewell folder, to save space. Claude’s notes stay.
+            </span>
+          </span>
+        </label>
+      </fieldset>
+    </>
   );
 }
 

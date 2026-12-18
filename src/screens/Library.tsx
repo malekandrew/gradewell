@@ -6,6 +6,8 @@ import { useGrading } from "../lib/useGrading";
 import { ProfileManager } from "./ProfileManager";
 import { AlbumView } from "./AlbumView";
 import { Review } from "./Review";
+import { KeepSummary } from "./KeepSummary";
+import { usePicks } from "../lib/usePicks";
 import type { UpdateState } from "../lib/updater";
 import { Logo } from "../components/Logo";
 import { UpdateBanner } from "../components/UpdateBanner";
@@ -28,11 +30,15 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
   const [managing, setManaging] = useState(false);
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [summary, setSummary] = useState(false);
+  const picks = usePicks();
+
   useEffect(() => {
     void getSettings().then(setSettings).catch(() => setSettings(null));
   }, []);
   const { current, rescan } = albums;
   const currentId = current?.id;
+  const albumPicks = (currentId && picks.picks[currentId]) || {};
   const grading = useGrading(
     useCallback((albumId: string) => albumId === currentId && void rescan(albumId, true), [currentId, rescan]),
   );
@@ -105,7 +111,9 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
             onManageProfiles={() => setManaging(true)}
             grading={grading}
             onReview={setReviewing}
-            paused={reviewing !== null || managing}
+            picks={albumPicks}
+            onKeepTicked={() => setSummary(true)}
+            paused={reviewing !== null || managing || summary}
           />
         ) : (
           <div className={styles.empty}>
@@ -120,15 +128,41 @@ export function Library({ report, update, onInstallUpdate, onOpenSetup, version 
           </div>
         )}
       </main>
-      {reviewing && albums.current && albums.photos.kind === "ready" && (
+      {reviewing && !summary && albums.current && albums.photos.kind === "ready" && (
         <Review
+          key={reviewing}
           album={albums.current}
           photos={albums.photos.photos}
           startId={reviewing}
-          settings={settings}
-          onSettings={setSettings}
+          picks={albumPicks}
+          onTogglePick={(photoId, version) => picks.toggle(albums.current!.id, photoId, version)}
+          onFinish={(at) => {
+            setReviewing(at);
+            setSummary(true);
+          }}
           onChanged={() => void rescan(albums.current!.id, true)}
           onClose={() => setReviewing(null)}
+        />
+      )}
+      {summary && albums.current && albums.photos.kind === "ready" && (
+        <KeepSummary
+          album={albums.current}
+          photos={albums.photos.photos}
+          picks={albumPicks}
+          onSetPicks={(photoId, versions) => picks.set(albums.current!.id, photoId, versions)}
+          onClearPicks={(ids) => picks.clear(albums.current!.id, ids)}
+          settings={settings}
+          onSettings={setSettings}
+          onOpenPhoto={(id) => {
+            setSummary(false);
+            setReviewing(id);
+          }}
+          onChanged={() => void rescan(albums.current!.id, true)}
+          onClose={() => setSummary(false)}
+          onFinished={() => {
+            setSummary(false);
+            setReviewing(null);
+          }}
         />
       )}
       {managing && profiles.list && (
