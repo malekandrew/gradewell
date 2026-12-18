@@ -36,19 +36,30 @@ Gradewell grades each photo by itself:
      leans into the drama instead of flattening it into an evenly lit file.
    - **Soft scenes:** gentle light stays gentle, without punch the photo doesn't want.
    - **Food and products:** colours stay true and appetizing, never filtered.
-3. **It checks its own work.** Claude renders each result and compares it with the
-   original. It looks at the subject, skin tones, whites and blacks, clipped
-   highlights, halos and crushed shadows. It also checks whether the edit came out duller
-   than the camera's file. When something fails, it fixes the settings and looks again,
-   up to three times, before it exports.
-4. **It picks a creative look for each photo.** Besides a clean natural version and a
+3. **It grades the way a retoucher does.** When you shot RAW + JPEG, only the RAW goes
+   into LightCraft, so the full sensor range is there to work with (the JPEG is used
+   only for JPEG-only shots). Claude builds a clean technical base first (lens, white
+   balance, exposure), recovers highlights and shadows only where they still hold
+   detail (a blown white sky stays clean white instead of turning grey), then shapes
+   tone, colour and skin, adds local work only where a clean mask allows, and puts any
+   creative look on last, on top of the finished natural grade.
+4. **It checks its own work, then Gradewell measures it.** After every version, the
+   creative ones included, Claude compares face crops with the original (and fixes skin
+   with a colour-range mask if a look shifted it), checks whites, shadows, masks, and
+   sharpness and grain at 100%, and fixes what fails. Then Gradewell itself measures
+   every export against the camera's file: blown highlights, whites gone grey, crushed
+   shadows, a darker or flatter natural version, and skin colour shifts. Anything it
+   finds goes back to Claude for one fix pass, and the review shows what passed, what
+   was fixed and anything still flagged.
+5. **It picks a creative look for each photo.** Besides a clean natural version and a
    punchy vivid one, you can ask for an adaptive version: a colour "filter" chosen the
    way a photographer picks a film stock, then tuned to the photo. A sunny autumn street
    portrait might get a warm, faded matte film look with gold highlights and fine grain.
    A rainy night street might get a cool cinematic grade. The look family and every
    setting come from that photo, so you won't get the same filter every time. Claude
    writes down which look it chose and why. Black and white is a separate version,
-   also tuned to each photo.
+   also tuned to each photo. Natural stays clean; the other versions get a light, fine
+   grain tuned to their look, and a profile switch adds subtle grain to every version.
 
 For every photo you get the versions plus Claude's notes: what it saw, what it changed,
 and what its check found and fixed.
