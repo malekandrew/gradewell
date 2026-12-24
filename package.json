@@ -26,13 +26,13 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@semantic-release/exec": "^8.0.0",
+    "@semantic-release/exec": "^8.0.1",
     "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "semantic-release": "^26.0.2",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.4"
+    "semantic-release": "^26.0.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
   }
 }
